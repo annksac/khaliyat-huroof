@@ -51,7 +51,7 @@ button,input{font:inherit;color:inherit}
 .cell .pl{font-size:1.75cqw;font-weight:800;opacity:.9;line-height:1;direction:rtl}
 .cell.TW{background:var(--tw);color:#ffe9df}.cell.DW{background:var(--dw);color:#6b2a1d}
 .cell.TL{background:var(--tl);color:#e2f3fa}.cell.DL{background:var(--dl);color:#1f5068}
-.cell.star .pl{font-size:3.4cqw}
+.cell.star{background:var(--dw);color:#3a1a12}.cell.star .pl{font-size:3.4cqw}
 .tile{position:absolute;inset:3%;border-radius:14%;display:grid;place-items:center;color:var(--ink);
   background:linear-gradient(160deg,var(--ivory),var(--ivory2));box-shadow:0 .35cqw 0 #b79f6c,0 .5cqw .8cqw rgba(0,0,0,.3);z-index:1}
 .tile b{font-size:3.9cqw;font-weight:800;line-height:1;margin-top:-18%}
@@ -165,6 +165,6 @@ button,input{font:inherit;color:inherit}
 <div id="toast"></div><div id="net" class="off"></div>
 <script src="qr.js"></script>
 <script src="mqtt.min.js"></script>
-<script type="module" src="client.js"></script>
+<script type="module" src="client.js?v=2"></script>
 </body>
 </html>

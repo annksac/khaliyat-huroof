@@ -1,8 +1,8 @@
 /* global qrcode, mqtt */
-/* كلمات — الواجهة: الرئيسية، شاشة العرض (?tv=1)، وجوال اللاعب.
+/* كلمات — الواجهة: الرئيسية، شاشة العرض (?tv=1)، وجوال اللاعب. القواعد حسب ملف «مسابقة سكرابل العربية».
    بدون سيرفر: الجهاز اللي فتح الغرفة (?host=1) هو الحكم ويشغّل القواعد،
    والأجهزة تتراسل عبر وسيط MQTT عام — ما يحتاج أي تسجيل دخول. */
-import * as logic from "./logic.js";
+import * as logic from "./logic.js?v=2";
 
 const $app = document.querySelector("#app");
 const $toast = document.querySelector("#toast");
@@ -12,15 +12,8 @@ const room = (qs.get("room") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slic
 const isTV = qs.get("tv") === "1";
 const isHost = qs.get("host") === "1";
 const N = 15;
-const VAL = {"ا":1,"ل":1,"م":1,"ن":1,"ي":1,"و":1,"ر":1,"ب":1,"ت":1,"د":1,"ه":2,"س":2,"ع":2,"ف":2,"ق":2,"ك":2,"ح":2,"ة":2,"ج":3,"ش":3,"ص":3,"خ":3,"ى":3,"ط":4,"ز":4,"ء":4,"ث":5,"ذ":5,"ض":6,"غ":6,"ظ":8};
-const LETTERS = "ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي ة ى ء".split(" ");
-const PREM = {};
-const putPrem = (kind, list) => list.forEach(([a, b]) => (PREM[a + "," + b] = kind));
-putPrem("TW", [[7, 7], [7, 2], [2, 7]]);
-putPrem("DW", [[0, 0], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6]]);
-putPrem("TL", [[1, 5], [5, 1], [0, 3], [3, 0], [6, 3], [3, 6]]);
-putPrem("DL", [[0, 6], [6, 0], [1, 1], [2, 4], [4, 2], [4, 7], [7, 4]]);
-const prem = (x, y) => PREM[Math.abs(x - 7) + "," + Math.abs(y - 7)] || "";
+const VAL = logic.VALUES;
+const prem = (x, y) => logic.prem(x, y) || "";
 const PL = { TW: "ك3", DW: "ك2", TL: "ح3", DL: "ح2" };
 const COLORS = ["#dba941", "#6fb3c9", "#e08a76", "#9fc37a"];
 const LEGEND = `<div class="legend"><span style="background:var(--tw)">ك3 = الكلمة ×3</span><span style="background:var(--dw);color:#6b2a1d">ك2 = الكلمة ×2</span><span style="background:var(--tl)">ح3 = الحرف ×3</span><span style="background:var(--dl);color:#1f5068">ح2 = الحرف ×2</span></div>`;
@@ -164,40 +157,40 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) wake
 
 // ── حالة محلية للاعب ────────────────────────────────────────────────────
 let draft = [], sel = null, ord = [], rackSig = "", swapMode = false, swapSel = new Set();
-let armed = null, zoom = false, pickFor = null, showQr = false;
+let armed = null, zoom = false, showQr = false;
+let mv = { cut: [0, 0], rev: false, dir: null };
+const resetMv = () => { mv = { cut: [0, 0], rev: false, dir: null }; };
 function sync() {
   if (!V) return;
   const rack = V.rack || [];
   const sig = rack.join("") + "|" + V.phase;
   if (sig !== rackSig) {
-    rackSig = sig; draft = []; sel = null; ord = rack.map((_, i) => i); swapMode = false; swapSel = new Set(); pickFor = null;
+    rackSig = sig; draft = []; sel = null; ord = rack.map((_, i) => i); swapMode = false; swapSel = new Set(); resetMv();
   }
-  const occ = (k) => (V.board && V.board[k]) || (V.pending && V.pending.tiles.some((t) => t.y * N + t.x === k));
-  draft = draft.filter((d) => !occ(d.y * N + d.x));
-  if (V.pending && V.pending.by === me) { draft = []; sel = null; }
+  draft = draft.filter((d) => !(V.board && V.board[d.y * N + d.x]));
+  if (!draft.length) resetMv();
   armed = null;
 }
 const nameOf = (id) => V.players.find((p) => p.id === id)?.name ?? "لاعب";
-const myTurn = () => V.phase === "play" && V.turn === me && !V.pending;
+const myTurn = () => V.phase === "play" && V.turn === me && !V.dispute;
+const draftTiles = () => draft.map((d) => ({ x: d.x, y: d.y, i: d.i }));
+const preview = () => (draft.length && V.board ? logic.evaluate(V.board, V.rack || [], draftTiles(), mv) : null);
 
 function tileHTML(c, cls = "") {
-  const blank = c[0] === "*";
-  const L = blank ? c.slice(1) : c;
-  return `<div class="tile${blank ? " blank" : ""}${cls}"><b>${L}</b><i>${blank ? "" : VAL[L]}</i></div>`;
+  const blank = c === "_" || c === "?";
+  return `<div class="tile${blank ? " blank" : ""}${cls}"><b>${blank ? "" : c}</b><i>${blank ? "" : VAL[c]}</i></div>`;
 }
 function boardHTML() {
   const b = V.board || [];
   const rack = V.rack || [];
   const last = new Set(V.last?.cells || []);
-  const pend = new Map((V.pending?.tiles || []).map((t) => [t.y * N + t.x, t.c]));
   const dr = new Map(draft.map((d) => [d.y * N + d.x, d]));
   let h = "";
   for (let k = 0; k < N * N; k++) {
     const x = k % N, y = (k - x) / N, p = prem(x, y);
     let inner;
     if (b[k]) inner = tileHTML(b[k], last.has(k) ? " new" : "");
-    else if (pend.has(k)) inner = tileHTML(pend.get(k), " pend");
-    else if (dr.has(k)) { const d = dr.get(k); inner = tileHTML(rack[d.i] === "?" ? "*" + d.as : rack[d.i], " draft"); }
+    else if (dr.has(k)) inner = tileHTML(rack[dr.get(k).i], " draft");
     else inner = `<span class="pl">${k === 112 ? "★" : PL[p] || ""}</span>`;
     h += `<div class="cell ${p}${k === 112 ? " star" : ""}" data-k="${k}">${inner}</div>`;
   }
@@ -206,11 +199,25 @@ function boardHTML() {
 function lastText(e) {
   if (!e) return "";
   const n = esc(nameOf(e.by));
-  if (e.kind === "play") return `${n}: «${esc(e.words.join("، "))}» <b dir="ltr">+${e.score}</b>`;
-  if (e.kind === "rejected") return `رُفضت كلمة ${n} «${esc(e.words.join("، "))}»`;
+  const w = `«${esc(e.words.join(" ، "))}»`;
+  if (e.kind === "play") return `${n}: ${w} <b dir="ltr">+${e.score}</b>`;
+  if (e.kind === "reserve") return `${n} حجز مربع بالفراغ`;
+  if (e.kind === "void") return `تحدي ناجح: حُذفت كلمة ${n} ${w} وراح دوره`;
+  if (e.kind === "lost") return `تحدي خاطئ: ${w} صحيحة، ويتخطى دور ${n}`;
+  if (e.kind === "skip") return `${n} تخطّاه الدور (عقوبة التحدي)`;
   if (e.kind === "swap") return `${n} بدّل ${e.n} حروف`;
   return `${n} تخطّى دوره`;
 }
+const dictLinks = (words) => words.map((w) => `<a class="btn ghost sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.almaany.com/ar/dict/ar-ar/${encodeURIComponent(w)}/">📖 ${esc(w)} في المعجم</a>`).join(" ");
+function disputeHTML(big) {
+  const d = V.dispute;
+  if (!d) return "";
+  const judge = V.judge
+    ? `<div class="dim" style="font-size:.8em;margin-top:6px">أنت الحكم — ارجع للمعجم ثم قرر</div><div class="row" style="flex-wrap:wrap;justify-content:center">${dictLinks(d.words)}</div><div class="row"><button class="btn green" data-act="judge-ok">✔ الكلمة صحيحة</button><button class="btn red" data-act="judge-no">✖ الكلمة خاطئة</button></div>`
+    : `<div class="dim" style="font-size:.8em;margin-top:6px">بانتظار قرار المنظم بعد الرجوع للمعجم…</div>`;
+  return `<div class="vote"${big ? ' style="font-size:1em"' : ""}><div>⚔ ${esc(nameOf(d.by))} يتحدى كلمة ${esc(nameOf(d.player))}</div><div class="w">${esc(d.words.join(" ، "))}</div>${judge}</div>`;
+}
+const drawNote = () => (V.players[0]?.drew && !V.log.length ? `القرعة: ${V.players.map((p) => `${esc(p.name)} سحب «${p.drew === "?" ? "فراغ" : p.drew}»`).join("، ")} — يبدأ الأقل ترتيباً أبجدياً` : "");
 function ranking() {
   return [...V.players].sort((a, b) => b.score - a.score)
     .map((p) => `<div class="rank${V.winners.includes(p.id) ? " win" : ""}">${V.winners.includes(p.id) ? "🏆" : "•"} <span>${esc(p.name)}</span><span class="pts">${p.score}</span></div>`).join("");
@@ -272,11 +279,9 @@ function renderTV() {
       <div class="dim" style="font-size:2.6vh">المنظم يقدر يبدأ جولة جديدة من جواله</div></div></div>`;
     return;
   }
-  const players = V.players.map((p, i) => `<div class="tvp${p.id === (V.pending?.by ?? V.turn) ? " on" : ""}"><span class="dot" style="background:${COLORS[i]}"></span><span class="nm">${esc(p.name)}</span><span class="tl">${p.tiles} حروف</span><span class="sc">${p.score}</span></div>`).join("");
-  const pend = V.pending
-    ? `<div class="tvbox hot"><div>${esc(nameOf(V.pending.by))} لعب — صوّتوا من جوالاتكم</div><div class="big">${esc(V.pending.words.join(" ، "))}</div><div><span dir="ltr">+${V.pending.score}</span> نقطة · ✔ ${V.pending.yes} · ✖ ${V.pending.no}</div></div>`
-    : `<div class="tvbox hot"><div class="dim">الدور على</div><div class="big">${esc(nameOf(V.turn))}</div></div>`;
-  const log = [...V.log].reverse().slice(0, 7).map((e) => `<div>${lastText(e)}</div>`).join("") || `<div class="dim">أول كلمة لازم تمر بالنجمة ★</div>`;
+  const players = V.players.map((p, i) => `<div class="tvp${p.id === V.turn ? " on" : ""}"><span class="dot" style="background:${COLORS[i]}"></span><span class="nm">${esc(p.name)}</span><span class="tl">${p.tiles} حروف</span><span class="sc">${p.score}</span></div>`).join("");
+  const pend = V.dispute ? disputeHTML(true) : `<div class="tvbox hot"><div class="dim">الدور على</div><div class="big">${esc(nameOf(V.turn))}</div></div>`;
+  const log = [...V.log].reverse().slice(0, 7).map((e) => `<div>${lastText(e)}</div>`).join("") || `<div>${drawNote()}</div><div class="dim">أول كلمة لازم تمر بالنجمة ★</div>`;
   $app.innerHTML = `${fs}<div class="tv">
     <div class="bcol">${boardHTML()}</div>
     <div class="side">
@@ -316,7 +321,7 @@ function renderLobby() {
     <div class="logo" style="font-size:3.2rem;text-align:center">كلمات</div>
     ${HOSTNOTE}
     <div class="card"><div style="font-weight:800">اللاعبين (${V.players.length}/4)</div><div class="plist">${list}</div>
-      ${host ? `<div class="sw"><span>تصويت اللاعبين على صحة كل كلمة</span><button class="tog${V.opts.vote ? " on" : ""}" data-act="vote-opt" aria-label="التصويت"></button></div>
+      ${host ? `<div class="dim" style="font-size:.76rem;text-align:center">أنت المنظم: تبدأ اللعبة، وتحكم بالمعجم إذا أحد أعلن التحدي</div>
         <button class="btn" data-act="start" style="width:100%;margin-top:12px;font-size:1.1rem" ${V.players.length < 2 ? "disabled" : ""}>${V.players.length < 2 ? "بانتظار لاعب ثاني…" : "ابدأ اللعبة ▶"}</button>`
         : `<div class="dim" style="text-align:center">بانتظار ${esc(nameOf(V.host))} يبدأ اللعبة…</div>`}
     </div>
@@ -338,37 +343,43 @@ function renderPlay() {
   const rack = V.rack || [];
   const mine = myTurn();
   const used = new Set(draft.map((d) => d.i));
-  if (V.pending && V.pending.by === me) V.pending.tiles.forEach((t) => used.add(t.i));
-  const chips = V.players.map((p) => `<div class="chip${p.id === (V.pending?.by ?? V.turn) ? " on" : ""}${p.id === me ? " me" : ""}"><div class="n">${esc(p.name)}</div><div class="s">${p.score}</div></div>`).join("");
+  const chips = V.players.map((p) => `<div class="chip${p.id === V.turn ? " on" : ""}${p.id === me ? " me" : ""}"><div class="n">${esc(p.name)}</div><div class="s">${p.score}</div></div>`).join("");
   let status;
-  if (V.pending) status = V.pending.by === me ? "بانتظار تصويت الباقين على كلمتك…" : `تصويت على كلمة ${esc(nameOf(V.pending.by))}`;
+  if (V.dispute) status = "⚔ تحدي — اللعب متوقف لين يقرر المنظم";
   else status = mine ? "دورك 🎯 اختر حرف ثم اضغط على خانة" : `الدور على ${esc(nameOf(V.turn))}`;
-  let vote = "";
-  if (V.pending) {
-    const p = V.pending;
-    const canVote = V.seated && p.by !== me && !p.voted;
-    vote = `<div class="vote"><div class="w">${esc(p.words.join(" ، "))}</div><div class="dim" style="font-size:.8rem"><span dir="ltr">+${p.score}</span> نقطة · ✔ ${p.yes} · ✖ ${p.no}</div>
-      ${canVote ? `<div class="row"><button class="btn green" data-act="yes">✔ كلمة صحيحة</button><button class="btn red" data-act="no">✖ مو صحيحة</button></div>` : ""}</div>`;
+  const pv = preview();
+  let pvHTML = "";
+  if (pv) {
+    const single = draft.length === 1;
+    pvHTML = `<div class="vote" style="padding:8px">${pv.ok
+      ? (pv.words.length ? `<div>كلمتك: <b class="w" style="font-size:1.2rem">${esc(pv.words.join(" + "))}</b> = <b dir="ltr">${pv.score}</b> نقطة</div>` : `<div>حجز مربع بالفراغ (0 نقطة)</div>`)
+      : `<div style="color:#f0a79c">${esc(pv.error)}</div>`}
+      <div class="acts" style="margin-top:6px">
+        <button class="btn ghost sm" data-act="cut-a">✂ قص من أول الكلمة${mv.cut[0] ? ` (${mv.cut[0]})` : ""}</button>
+        <button class="btn ghost sm" data-act="cut-b">✂ من آخرها${mv.cut[1] ? ` (${mv.cut[1]})` : ""}</button>
+        <button class="btn ghost sm" data-act="rev">⇄ اعكس القراءة</button>
+        ${single ? `<button class="btn ghost sm" data-act="dir">↕ ${mv.dir === "v" ? "عمودي" : mv.dir === "h" ? "أفقي" : "الاتجاه"}</button>` : ""}
+      </div></div>`;
   }
+  const chal = V.canChallenge ? `<button class="btn red" data-act="challenge" style="width:100%">${armed === "challenge" ? "متأكد؟ لو الكلمة صحيحة يروح دورك" : `⚔ تحدّي كلمة ${esc(nameOf(V.lastPlay?.by))} «${esc((V.lastPlay?.words || []).join(" ، "))}»`}</button>` : "";
   const rackHTML = V.seated ? `<div class="rack">${ord.map((i) => {
     const c = rack[i];
     if (c === undefined) return "";
     const cls = used.has(i) ? " used" : swapMode && swapSel.has(i) ? " sw" : sel === i ? " sel" : "";
-    return `<div class="rt${cls}" data-r="${i}"><b>${c === "?" ? "" : c}</b><i>${c === "?" ? "" : VAL[c]}</i></div>`;
+    return `<div class="rt${cls}" data-r="${i}"><b>${c === "?" ? "" : c}</b><i>${c === "?" ? "فراغ" : VAL[c]}</i></div>`;
   }).join("")}</div>` : `<div class="note">أنت متفرج — اللعبة بدأت قبل دخولك</div>`;
   let acts = "";
   if (V.seated) {
     acts = swapMode
       ? `<div class="acts"><button class="btn" data-act="swap-go" ${swapSel.size ? "" : "disabled"}>بدّل ${swapSel.size || ""} حروف</button><button class="btn ghost" data-act="swap-x">إلغاء</button></div><div class="note">اختر الحروف اللي تبي تبدلها (يروح دورك)</div>`
       : `<div class="acts">
-        <button class="btn" data-act="play" ${mine && draft.length ? "" : "disabled"}>العب ✔</button>
+        <button class="btn" data-act="play" ${mine && pv?.ok ? "" : "disabled"}>العب ✔</button>
         <button class="btn ghost sm" data-act="clear" ${draft.length ? "" : "disabled"}>رجّع</button>
         <button class="btn ghost sm" data-act="mix">خلط</button>
-        <button class="btn ghost sm" data-act="swap" ${mine && V.bag >= 7 ? "" : "disabled"}>بدّل</button>
+        <button class="btn ghost sm" data-act="swap" ${mine && V.bag >= 1 ? "" : "disabled"}>بدّل</button>
         <button class="btn ghost sm" data-act="pass" ${mine ? "" : "disabled"}>${armed === "pass" ? "متأكد؟" : "تخطي"}</button>
       </div>`;
   }
-  const picker = pickFor ? `<div class="modal" data-act="pick-x"><div class="card"><div style="font-weight:800;text-align:center">البلاطة الفاضية — اختر حرفها</div><div class="pick">${LETTERS.map((l) => `<button data-l="${l}">${l}</button>`).join("")}</div></div></div>` : "";
   const qr = showQr ? `<div class="modal" data-act="qr-x"><div class="card" style="text-align:center;display:grid;gap:8px;justify-items:center"><div class="qr" style="width:70%">${qrSvg(joinUrl())}</div><div class="code">${esc(room)}</div><div class="dim" style="font-size:.8rem">اضغط خارج المربع للإغلاق</div></div></div>` : "";
   const scroll = $app.querySelector(".bwrap");
   const sx = scroll?.scrollLeft, sy = scroll?.scrollTop;
@@ -376,11 +387,11 @@ function renderPlay() {
     <div class="chips">${chips}</div>
     <div class="status${mine ? " mine" : ""}">${status}</div>
     <div class="bwrap${zoom ? " zoom" : ""}">${boardHTML()}</div>
-    <div class="note">${V.last ? lastText(V.last) : "أول كلمة لازم تمر بالنجمة ★"} · الكيس ${V.bag}</div>
-    ${vote}${rackHTML}${acts}
+    <div class="note">${V.last ? lastText(V.last) : drawNote() || "أول كلمة لازم تمر بالنجمة ★"} · الحقيبة ${V.bag}</div>
+    ${disputeHTML(false)}${chal}${pvHTML}${rackHTML}${acts}
     ${LEGEND}
     <div class="acts" style="margin-top:2px"><button class="btn ghost sm" data-act="zoom">${zoom ? "🔍 تصغير اللوحة" : "🔍 تكبير اللوحة"}</button><button class="btn ghost sm" data-act="qr">باركود الغرفة</button>${V.host === me ? `<button class="btn ghost sm" data-act="stop">${armed === "stop" ? "متأكد تنهيها؟" : "إنهاء اللعبة"}</button>` : ""}</div>
-    ${HOSTNOTE}${picker}${qr}</div>`;
+    ${HOSTNOTE}${qr}</div>`;
   const ns = $app.querySelector(".bwrap");
   if (ns && zoom) { ns.scrollLeft = sx ?? 0; ns.scrollTop = sy ?? 0; }
 }
@@ -399,17 +410,23 @@ function onCell(k) {
   if (!V || V.phase !== "play" || !V.seated || isTV || swapMode) return;
   const x = k % N, y = (k - x) / N;
   const at = draft.findIndex((d) => d.x === x && d.y === y);
-  if (at >= 0) { draft.splice(at, 1); return render(); }
+  if (at >= 0) { draft.splice(at, 1); resetMv(); return render(); }
   if (sel === null) return;
-  if ((V.board && V.board[k]) || V.pending) return;
-  if (V.rack[sel] === "?") pickFor = { x, y, i: sel };
-  else draft.push({ x, y, i: sel });
+  if (V.board && V.board[k]) return;
+  draft.push({ x, y, i: sel });
   sel = null;
+  resetMv();
+  render();
+}
+function cutMore(side) {
+  const cut = [...mv.cut];
+  cut[side]++;
+  const r = logic.evaluate(V.board, V.rack || [], draftTiles(), { ...mv, cut });
+  if (!r.ok) cut[side] = 0; // وصلنا لحروفك — نرجع للكلمة كاملة
+  mv.cut = cut;
   render();
 }
 document.addEventListener("click", (e) => {
-  const lt = e.target.closest("[data-l]");
-  if (lt && pickFor) { draft.push({ ...pickFor, as: lt.dataset.l }); pickFor = null; return render(); }
   const r = e.target.closest("[data-r]");
   if (r) {
     const i = Number(r.dataset.r);
@@ -422,14 +439,18 @@ document.addEventListener("click", (e) => {
       case "mk-tv": location.href = `?room=${newCode()}&tv=1&host=1`; return;
       case "mk-phone": location.href = `?room=${newCode()}&host=1`; return;
       case "fs": document.documentElement.requestFullscreen?.().catch(() => {}); wake(); return;
-      case "vote-opt": return act({ t: "opt", vote: !V.opts.vote });
       case "start": return act({ t: "start", seed: Math.floor(Math.random() * 2147483647) });
       case "leave": return act({ t: "leave" });
       case "again": return act({ t: "again" });
-      case "yes": return act({ t: "vote", ok: true });
-      case "no": return act({ t: "vote", ok: false });
-      case "play": return act({ t: "play", tiles: draft.map((d) => ({ x: d.x, y: d.y, i: d.i, as: d.as })) });
-      case "clear": draft = []; sel = null; return render();
+      case "challenge": return arm("challenge", () => act({ t: "challenge" }));
+      case "judge-ok": return act({ t: "judge", ok: true });
+      case "judge-no": return act({ t: "judge", ok: false });
+      case "play": return act({ t: "play", tiles: draftTiles(), cut: mv.cut, rev: mv.rev, dir: mv.dir });
+      case "clear": draft = []; sel = null; resetMv(); return render();
+      case "cut-a": return cutMore(0);
+      case "cut-b": return cutMore(1);
+      case "rev": mv.rev = !mv.rev; return render();
+      case "dir": mv.dir = mv.dir === "v" ? "h" : "v"; mv.cut = [0, 0]; return render();
       case "mix": ord = ord.map((v) => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map((p) => p[1]); return render();
       case "swap": swapMode = true; swapSel = new Set(); draft = []; sel = null; return render();
       case "swap-x": swapMode = false; return render();
@@ -439,7 +460,6 @@ document.addEventListener("click", (e) => {
       case "zoom": zoom = !zoom; return render();
       case "qr": showQr = true; return render();
       case "qr-x": showQr = false; return render();
-      case "pick-x": if (e.target === a) { pickFor = null; render(); } return;
     }
     return;
   }
