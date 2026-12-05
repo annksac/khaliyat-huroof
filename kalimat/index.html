@@ -90,7 +90,8 @@ button,input{font:inherit;color:inherit}
 .rt.sel{transform:translateY(-9px);box-shadow:0 0 0 3px var(--gold),0 3px 0 #b79f6c}
 .rt.sw{transform:translateY(-9px);box-shadow:0 0 0 3px #cf6154,0 3px 0 #b79f6c}
 .rt.used{opacity:.18;pointer-events:none}
-.acts{display:flex;gap:6px}.acts .btn{flex:1;white-space:nowrap}
+.acts{display:flex;gap:6px}.acts .btn{flex:1;white-space:nowrap;min-width:0}
+.phone{overflow-x:hidden}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:30;padding:16px}
 .modal .card{background:#103632;max-width:420px;width:100%}
 .pick{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;direction:rtl;margin-top:10px}
@@ -165,6 +166,6 @@ button,input{font:inherit;color:inherit}
 <div id="toast"></div><div id="net" class="off"></div>
 <script src="qr.js"></script>
 <script src="mqtt.min.js"></script>
-<script type="module" src="client.js?v=2"></script>
+<script type="module" src="client.js?v=3"></script>
 </body>
 </html>

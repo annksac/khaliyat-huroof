@@ -2,7 +2,7 @@
 /* كلمات — الواجهة: الرئيسية، شاشة العرض (?tv=1)، وجوال اللاعب. القواعد حسب ملف «مسابقة سكرابل العربية».
    بدون سيرفر: الجهاز اللي فتح الغرفة (?host=1) هو الحكم ويشغّل القواعد،
    والأجهزة تتراسل عبر وسيط MQTT عام — ما يحتاج أي تسجيل دخول. */
-import * as logic from "./logic.js?v=2";
+import * as logic from "./logic.js?v=3";
 
 const $app = document.querySelector("#app");
 const $toast = document.querySelector("#toast");
@@ -354,10 +354,10 @@ function renderPlay() {
     pvHTML = `<div class="vote" style="padding:8px">${pv.ok
       ? (pv.words.length ? `<div>كلمتك: <b class="w" style="font-size:1.2rem">${esc(pv.words.join(" + "))}</b> = <b dir="ltr">${pv.score}</b> نقطة</div>` : `<div>حجز مربع بالفراغ (0 نقطة)</div>`)
       : `<div style="color:#f0a79c">${esc(pv.error)}</div>`}
-      <div class="acts" style="margin-top:6px">
-        <button class="btn ghost sm" data-act="cut-a">✂ قص من أول الكلمة${mv.cut[0] ? ` (${mv.cut[0]})` : ""}</button>
-        <button class="btn ghost sm" data-act="cut-b">✂ من آخرها${mv.cut[1] ? ` (${mv.cut[1]})` : ""}</button>
-        <button class="btn ghost sm" data-act="rev">⇄ اعكس القراءة</button>
+      <div class="acts" style="margin-top:6px;flex-wrap:wrap">
+        <button class="btn ghost sm" data-act="cut-a">✂ قص البداية${mv.cut[0] ? ` (${mv.cut[0]})` : ""}</button>
+        <button class="btn ghost sm" data-act="cut-b">✂ قص النهاية${mv.cut[1] ? ` (${mv.cut[1]})` : ""}</button>
+        <button class="btn ghost sm" data-act="rev">⇄ اعكس</button>
         ${single ? `<button class="btn ghost sm" data-act="dir">↕ ${mv.dir === "v" ? "عمودي" : mv.dir === "h" ? "أفقي" : "الاتجاه"}</button>` : ""}
       </div></div>`;
   }
