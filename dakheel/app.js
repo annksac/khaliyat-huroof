@@ -17,8 +17,9 @@ const ls = {
 const rid = () => Math.random().toString(36).slice(2, 8);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ar = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const rnd = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch { return Math.random(); } };
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 let me = ls.get("dk:id");
 if (!me) { me = rid() + rid(); ls.set("dk:id", me); }
@@ -129,6 +130,16 @@ function sendPrivs() {
   }
 }
 function pubAll() { if (!S) return; pub(`${T}/s`, S, true); sendPrivs(); }
+// اختيار الدخيل: عشوائي كل جولة، ما يتكرر نفس الشخص مرتين ورا بعض،
+// واللي طلع دخيل أقل له فرصة أكبر — بدون ترتيب ثابت ينحزر.
+function pickOutsider(ids, last, cnt) {
+  const cand = ids.length > 1 ? ids.filter((id) => id !== last) : ids;
+  const max = Math.max(...cand.map((id) => cnt[id] || 0));
+  const w = cand.map((id) => max - (cnt[id] || 0) + 1);
+  let r = rnd() * w.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < cand.length; i++) { r -= w[i]; if (r < 0) return cand[i]; }
+  return cand[cand.length - 1];
+}
 function newRound() {
   const pool = CATS.filter((c) => !S.set.cats.length || S.set.cats.includes(c.id));
   const used = new Set(H.used || []);
@@ -137,10 +148,8 @@ function newRound() {
   const [c, w] = pick(cand);
   H.used = [...(H.used || []), w]; H.word = w; H.cat = c.id; H.votes = {};
   const ids = S.players.map((p) => p.id);
-  let bag = (H.bag || []).filter((id) => ids.includes(id));
-  if (!bag.length) bag = ids.filter((id) => id !== H.out || ids.length === 1);
-  H.out = pick(bag);
-  H.bag = bag.filter((id) => id !== H.out);
+  H.out = pickOutsider(ids, H.out, (H.cnt = H.cnt || {}));
+  H.cnt[H.out] = (H.cnt[H.out] || 0) + 1;
   let order = shuffle(ids);
   if (order[0] === H.out) order = [...order.slice(1), order[0]]; // الدخيل ما يبدأ الرسمة
   S.rd = { id: rid(), order, n: 0, turn: 0, lap: 0, laps: S.set.laps, strokes: [], cat: c.name, icon: c.icon, ready: [], voted: [] };
@@ -179,8 +188,7 @@ function removePlayer(id, ban) {
   S.players = S.players.filter((p) => p.id !== id);
   if (ban) S.out = [...(S.out || []), id];
   if (S.host === id) S.host = S.players[0]?.id || null; // المنسّق طلع: اللي بعده يصير المنسّق
-  H.bag = (H.bag || []).filter((x) => x !== id);
-  if (!rd || !rd.order.includes(id) || ["lobby", "result"].includes(S.phase)) return;
+    if (!rd || !rd.order.includes(id) || ["lobby", "result"].includes(S.phase)) return;
   if (id === H.out || rd.order.length - 1 < MINP) { S.phase = "lobby"; S.rd = null; return; } // الجولة ما تكمل بدونه
   const i = rd.order.indexOf(id);
   rd.order.splice(i, 1); rd.n++;
@@ -356,6 +364,7 @@ function renderHome() {
       <div class="dim sm">شاشة العرض تعرض الرسمة للكل وما تلعب — افتحها على التلفزيون أو الآيباد.</div>
     </form>
     <details class="card"><summary>طريقة اللعب</summary>${rulesHTML()}<div class="dim sm">من ${ar(MINP)} إلى ${ar(MAXP)} لاعبين · حوالي ٤ دقايق للجولة</div></details>
+    <div class="dim sm">نسخة ٤</div>
   </div></div>`;
 }
 
