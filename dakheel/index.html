@@ -57,6 +57,7 @@ header .logo{font-size:1.6rem;margin-inline-end:auto}
 .seg,.cats{display:flex;flex-wrap:wrap;gap:6px}
 .seg button,.cats button{flex:1;border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:.45em .7em;cursor:pointer;white-space:nowrap;font-size:.9rem}
 .cats button{flex:none}
+.cats .hide{flex:1;border-style:dashed}
 .seg .on,.cats .on{background:var(--mint);border-color:var(--mint);color:#06281e;font-weight:700}
 .secret{display:grid;gap:6px;justify-items:center;width:100%;min-height:210px;align-content:center;border:2px dashed var(--line);border-radius:22px;background:var(--sur);padding:20px;cursor:pointer;text-align:center}
 .secret b{font-size:2.6rem;font-family:Lalezar,sans-serif;font-weight:400;line-height:1.2}
@@ -125,6 +126,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 <div id="toast"></div><div id="net"></div>
 <script src="qr.js"></script>
 <script src="mqtt.min.js"></script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

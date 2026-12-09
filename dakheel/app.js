@@ -152,7 +152,7 @@ function newRound() {
   H.cnt[H.out] = (H.cnt[H.out] || 0) + 1;
   let order = shuffle(ids);
   if (order[0] === H.out) order = [...order.slice(1), order[0]]; // الدخيل ما يبدأ الرسمة
-  S.rd = { id: rid(), order, n: 0, turn: 0, lap: 0, laps: S.set.laps, strokes: [], cat: c.name, icon: c.icon, ready: [], voted: [] };
+  S.rd = { id: rid(), order, n: 0, turn: 0, lap: 0, laps: S.set.laps, strokes: [], cat: S.set.hide ? "فئة مخفية" : c.name, icon: S.set.hide ? "❓" : c.icon, hid: Boolean(S.set.hide), ready: [], voted: [] };
   S.phase = "reveal";
   sendPrivs(); emit();
 }
@@ -171,6 +171,8 @@ function tally() {
 }
 function finish(guess) {
   const rd = S.rd, gains = {};
+  const rc = CATS.find((c) => c.id === H.cat);
+  if (rd.hid && rc) rd.real = `${rc.icon} ${rc.name}`; // الفئة المخفية تنكشف مع النتيجة
   rd.word = H.word; rd.guess = guess; rd.guessOk = guess === H.word;
   if (!rd.caught) gains[H.out] = 2;
   else if (rd.guessOk) gains[H.out] = 1;
@@ -221,6 +223,7 @@ function handle(a) {
       const { laps, timer, cats } = a.set;
       if ([2, 3].includes(laps)) S.set.laps = laps;
       if ([0, 20, 40, 60].includes(timer)) S.set.timer = timer;
+      if (typeof a.set.hide === "boolean") S.set.hide = a.set.hide;
       if (Array.isArray(cats)) S.set.cats = cats.filter((c) => CATS.some((x) => x.id === c));
       break;
     }
@@ -364,7 +367,7 @@ function renderHome() {
       <div class="dim sm">شاشة العرض تعرض الرسمة للكل وما تلعب — افتحها على التلفزيون أو الآيباد.</div>
     </form>
     <details class="card"><summary>طريقة اللعب</summary>${rulesHTML()}<div class="dim sm">من ${ar(MINP)} إلى ${ar(MAXP)} لاعبين · حوالي ٤ دقايق للجولة</div></details>
-    <div class="dim sm">نسخة ٤</div>
+    <div class="dim sm">نسخة ٥</div>
   </div></div>`;
 }
 
@@ -395,7 +398,7 @@ function renderTV() {
     guess: () => `<h2>انكشف الدخيل: ${nameOf(rd.out)}!</h2><p class="big">له فرصة أخيرة: يخمّن الكلمة…</p>
       <div class="opts tvopts">${rd.opts.map((w) => `<span>${esc(w)}</span>`).join("")}</div>`,
     result: () => { const v = verdict(); return `<div class="verdict ${v.cls}"><h2>${v.h}</h2><p>${v.p}</p></div>
-      <p class="big">الكلمة: <b class="word">${esc(rd.word)}</b></p>${votesHTML()}${scoresHTML()}<p class="dim">المنسّق يبدأ الجولة الجاية من جواله.</p>`; },
+      <p class="big">الكلمة: <b class="word">${esc(rd.word)}</b>${rd.real ? ` <span class="dim">(${esc(rd.real)})</span>` : ""}</p>${votesHTML()}${scoresHTML()}<p class="dim">المنسّق يبدأ الجولة الجاية من جواله.</p>`; },
   }[V.phase]();
   $app.innerHTML = `${fs}<div class="tv"><div class="paper"><canvas id="cv"></canvas></div><div class="side">${LOGO}${side}
     <div class="tvfoot"><div class="qr">${qrSvg(joinUrl())}</div><div class="dim">كود الغرفة <b class="codes">${esc(room)}</b></div></div></div></div>`;
@@ -456,14 +459,16 @@ function renderPhone() {
       ${org ? `<div class="card"><b>الإعدادات</b>
         <label>عدد الدورات</label>${seg("laps", [2, 3], (v) => ar(v))}
         <label>وقت الدور</label>${seg("timer", [0, 20, 40, 60], (v) => (v ? ar(v) + " ث" : "مفتوح"))}
-        <label>الفئات</label><div class="cats"><button class="${st.cats.length ? "" : "on"}" data-cat="">الكل</button>${CATS.map((c) => `<button class="${st.cats.includes(c.id) ? "on" : ""}" data-cat="${c.id}">${c.icon} ${c.name}</button>`).join("")}</div></div>
+        <label>الفئات</label><div class="cats"><button class="${st.cats.length ? "" : "on"}" data-cat="">الكل</button>${CATS.map((c) => `<button class="${st.cats.includes(c.id) ? "on" : ""}" data-cat="${c.id}">${c.icon} ${c.name}</button>`).join("")}</div>
+        <div class="cats"><button class="hide ${st.hide ? "on" : ""}" data-hide="1">❓ فئة مخفية</button></div>
+        <div class="dim sm">${st.hide ? "مفعّلة: اللعبة تختار فئة من اللي فوق وما أحد يعرف وش هي — حتى الدخيل ما يدري هي حيوان ولا غيره. تنكشف مع النتيجة." : "فعّلها عشان ما أحد يعرف الفئة، والدخيل يصير بدون أي تلميح."}</div></div>
         <button class="btn" data-act="start" ${V.players.length < MINP ? "disabled" : ""}>${V.players.length < MINP ? `تحتاج ${ar(MINP)} لاعبين على الأقل` : "ابدأ اللعبة"}</button>
         ${V.players.some((p) => p.score) ? arm("reset", "تصفير النقاط", "متأكد؟") : ""}` : `<div class="note">ننتظر المنسّق يبدأ اللعبة…</div>`}
       ${scoresIfAny()}<details class="card"><summary>طريقة اللعب</summary>${rulesHTML()}</details>`;
   } else if (V.phase === "reveal") {
     const c = myCard();
     const card = !inRound() ? "" : !c ? `<div class="secret">نجهّز بطاقتك…</div>` : ui.show
-      ? `<button class="secret open ${c.out ? "out" : ""}" data-act="show"><small>${rd.icon} ${esc(rd.cat)}</small>${c.out ? `<b>أنت الدخيل 🤫</b><span>ما تعرف الكلمة. تابع رسمهم وارسم كأنك فاهم.</span>` : `<b>${esc(c.word)}</b><span>ارسمها بدون ما توضّحها مرّة — الدخيل يراقب.</span>`}<em>اضغط للإخفاء</em></button>`
+      ? `<button class="secret open ${c.out ? "out" : ""}" data-act="show"><small>${rd.icon} ${esc(rd.cat)}</small>${c.out ? `<b>أنت الدخيل 🤫</b><span>${rd.hid ? "ما تعرف الكلمة ولا الفئة." : "ما تعرف الكلمة."} تابع رسمهم وارسم كأنك فاهم.</span>` : `<b>${esc(c.word)}</b><span>ارسمها بدون ما توضّحها مرّة — الدخيل يراقب.</span>`}<em>اضغط للإخفاء</em></button>`
       : `<button class="secret" data-act="show"><b>👁</b><span>اضغط وشوف بطاقتك — لا تخلي أحد يشوف جوالك</span></button>`;
     const ready = rd.ready.includes(me);
     body = `${watch}${card}
@@ -495,7 +500,7 @@ function renderPhone() {
   } else if (V.phase === "result") {
     const v = verdict();
     body = `<div class="verdict ${v.cls}"><h2>${v.h}</h2><p>${v.p}</p></div>
-      <div class="card center"><span class="dim">الكلمة كانت</span><b class="word">${esc(rd.word)}</b><span class="dim sm">${rd.icon} ${esc(rd.cat)}</span></div>
+      <div class="card center"><span class="dim">الكلمة كانت</span><b class="word">${esc(rd.word)}</b><span class="dim sm">${rd.real ? "الفئة المخفية كانت: " + esc(rd.real) : rd.icon + " " + esc(rd.cat)}</span></div>
       <div class="paper small"><canvas id="cv"></canvas></div>
       <div class="card"><b>الأصوات</b>${votesHTML()}</div><div class="card"><b>النقاط</b>${scoresHTML()}</div>
       ${org ? `<button class="btn" data-act="again" ${V.players.length < MINP ? "disabled" : ""}>جولة جديدة</button><button class="btn ghost sm" data-act="lobby">رجوع للغرفة (الإعدادات واللاعبين)</button>` : `<div class="note">المنسّق يبدأ الجولة الجاية.</div>`}`;
@@ -525,6 +530,7 @@ document.addEventListener("click", (e) => {
     ui.armed = null; return send({ t: "kick", id: el.dataset.kick });
   }
   if ((el = q("[data-set]"))) return send({ t: "set", set: { [el.dataset.set]: Number(el.dataset.v) } });
+  if ((el = q("[data-hide]"))) return send({ t: "set", set: { hide: !V.set.hide } });
   if ((el = q("[data-cat]"))) {
     const id = el.dataset.cat; let cats = [...V.set.cats];
     if (!id) cats = []; else cats = cats.includes(id) ? cats.filter((c) => c !== id) : [...cats, id];
