@@ -48,6 +48,10 @@ details summary{cursor:pointer;font-weight:700}
 .xk{border:0;background:none;color:var(--dim);cursor:pointer;padding:0 0 0 2px;font-size:.9em}
 .phone{display:grid;gap:12px;padding:12px 12px 28px;width:min(520px,100%);margin:0 auto}
 header{display:flex;align-items:center;gap:8px}
+.menu{border:1.5px solid var(--line);background:var(--sur);border-radius:12px;width:2.6em;height:2.6em;font-size:1.05rem;cursor:pointer;flex:none}
+.plist{display:grid;gap:6px}.kick{width:auto;flex:none;padding:.3em .8em;color:var(--coral);border-color:var(--coral)}
+.note.ok{background:#12352c;color:var(--mint);font-weight:700;font-size:1rem}
+.modal .card{max-height:90dvh;overflow:auto}
 header .logo{font-size:1.6rem;margin-inline-end:auto}
 .row{display:flex;gap:8px}.row>*{flex:1}
 .seg,.cats{display:flex;flex-wrap:wrap;gap:6px}
@@ -87,7 +91,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 #net.on{display:block}
 @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,111,89,.25)}}
 /* شاشة العرض */
-.fs{position:fixed;top:1.2vh;left:1.2vh;width:auto;z-index:5;opacity:.55}
+.fs{position:fixed;top:1.2vh;left:1.2vh;z-index:5;opacity:.55;display:flex;gap:6px}.fs .btn{width:auto}
 .tv{height:100dvh;display:grid;grid-template-columns:auto 1fr;gap:3vw;padding:3vh 3vw;align-items:center}
 .tv .paper{height:94vh;width:94vh;max-width:58vw;max-height:58vw;border-width:.8vh;border-radius:3vh}
 .tv .side{display:grid;gap:2vh;align-content:center;min-width:0;font-size:2.4vh}
@@ -121,6 +125,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 <div id="toast"></div><div id="net"></div>
 <script src="qr.js"></script>
 <script src="mqtt.min.js"></script>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>
