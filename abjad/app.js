@@ -339,7 +339,7 @@ function dailySummary() {
 const leaders = {};
 
 // ── الشبكة ───────────────────────────────────────────────────────────────
-let mq = null, online = false, tvSeen = 0, hostSeen = 0, pingT = null;
+let mq = null, online = false, tvSeen = 0, hostSeen = 0, pingT = null, connectedAt = 0;
 const pending = []; let pendTimer = null; // ضغطات الجرس اللي تنتظر المقارنة
 function pub(k, obj, retain) { if (mq?.connected) mq.publish(`${T}/${k}`, JSON.stringify(obj), { qos: 1, retain: Boolean(retain) }); }
 function publish() { if (role === "host" && S) pub("s", S, true); }
@@ -354,7 +354,9 @@ function netConnect(onConnect, onMessage) {
 function connect() {
   if (!room) return;
   mq = netConnect((c) => {
+    if (!connectedAt) { connectedAt = Date.now(); if (role === "host" && !S) setTimeout(render, 4200); }
     c.subscribe(`${T}/s`, { qos: 1 });
+    if (role === "tv" && V && !V.host) setTimeout(() => { if (V && !V.host) pub("s", V, true); }, 600); // الشاشة تعيد نشر اللعبة لين يستلمها جوال المدير
     if (role === "host") { c.subscribe(`${T}/a`, { qos: 1 }); publish(); }
     else { c.subscribe([`${T}/hb`, `${T}/p/${me}`], { qos: 1 }); pub("a", { t: "hello", role, id: me }); ping(); }
     render();
@@ -517,7 +519,7 @@ function pageHome() {
     <h2>اختر تحدّيك</h2>
     <div class="choices four">${[["grid", "#setup"], ["speed", "#speed"], ["room", "#room"], ["daily", "#daily"]].map(([k, h]) => `<a class="choice" href="${h}"><span class="icbox">${ICONS[k]}</span><h3>${TITLES[k]}</h3><p>${DESCS[k]}</p><span class="go">⟦arrow⟧</span></a>`).join("")}</div>
     <p class="note" style="margin-top:14px">تحدي الحروف والمجالس تقدر تلعبها على شاشة واحدة، أو بشاشة عرض وجوالات مربوطة بالباركود. وسرعة البديهة تقدر تعرضها على شاشة ثانية.</p>
-    <div class="center" style="margin-top:8px"><a class="linkbtn" href="#screens">⟦qr⟧ عندي رمز من جهاز ثاني</a></div>
+    <form id="join2" class="codebox"><b>⟦qr⟧ عندك رمز لعبة شغالة؟</b><input class="codein" name="code" placeholder="ABCD" maxlength="6" autocomplete="off" autocapitalize="characters" required aria-label="رمز اللعبة"><div class="row"><button class="btn" name="as" value="host">⟦crown⟧ ادخل كمدير اللعبة</button><button class="btn line" name="as" value="tv">⟦tv⟧ شاشة عرض</button><a class="linkbtn" href="#screens">خيارات ثانية</a></div></form>
   </section>
   <section class="sec wrap how" id="how"><h2>كيف تلعب تحدّي الحروف؟</h2>${STEPS}<p class="note" style="margin-top:20px">${HOWNOTE}</p></section>
   ${FOOT}`;
@@ -608,11 +610,15 @@ function panels() {
   }
   if (ui.panel === "gset" && S.mode === "grid") {
     return `<div class="panel"><form id="gset" class="form">
+      <h3>⟦cog⟧ إعدادات اللعبة</h3>
+      <div class="pair"><label class="ink1">اسم الفريق الأول<input name="a" value="${esc(S.names[0])}" maxlength="18"></label><label class="ink2">اسم الفريق الثاني<input name="b" value="${esc(S.names[1])}" maxlength="18"></label></div>
       ${colorFields(S.colors || DEFC)}
+      <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "٢٥ خلية"], [7, "٧ × ٧", "٤٩ خلية"]], S.size)}<small class="note">تغيير الحجم يبدأ جولة جديدة بلوحة جديدة.</small></div>
       <label>وقت السؤال${timerSel("timer", S.timer)}</label>
       <label class="check"><input type="checkbox" name="bells"${S.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
       ${role === "host" ? showChips(S.show) : ""}
       ${catChips(S.cats)}
+      ${role === "host" ? `<div class="fld"><b>⟦crown⟧ مدير اللعبة</b><p class="note" style="margin:0">تبي شخص ثاني يصير المدير؟ يمسح الباركود أو يكتب الرمز <b dir="ltr">${room}</b> في الصفحة الرئيسية ← «ادخل كمدير اللعبة». آخر جهاز يدخل هو اللي يتحكم.</p><div class="row">${qrLink(link.host(room, "grid"), "مدير اللعبة")}<button type="button" class="linkbtn" data-a="copy" data-u="${esc(link.host(room, "grid"))}">⟦copy⟧ نسخ رابط المدير</button></div></div>` : ""}
       <div class="pair"><button class="btn sm">حفظ</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
   }
   if (ui.panel === "rset" && S.mode === "room") return `<div class="panel"><form id="rset" class="form">${showChips(S.show, "جوالات اللاعبين")}<div class="pair"><button class="btn sm">حفظ</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
@@ -927,7 +933,9 @@ function route() {
       if (urlMode === "room") return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><p>جارٍ فتح المجلس…</p><a class="btn line sm" href="${base}#room">إعداد مجلس جديد</a></div></div>`;
       if (urlMode === "speed") return `<div class="page">${NAV(TITLES.speed, TOOLS())}<div class="card"><p>جارٍ فتح الجولة…</p><a class="btn line sm" href="${base}#speed">جولة جديدة</a></div></div>`;
       applyColors(prefs("grid").colors);
-      return `<div class="page">${NAV("مدير اللعبة", TOOLS(`<button data-a="link">⟦qr⟧</button>`))}<div class="card"><h2>إعداد التحدي</h2><p class="sub">رمز <b dir="ltr">${room}</b> · ${online ? "متصل" : "جاري الاتصال…"} — إذا فيه لعبة شغالة بالرمز هذا بتفتح لحالها</p>${gridForm(prefs("grid"), true)}</div>${ui.link ? linkModal() : ""}</div>`;
+      const waiting = !ui.forceSetup && (!online || Date.now() - connectedAt < 4000);
+      if (waiting) return `<div class="page">${NAV("مدير اللعبة", TOOLS())}<div class="card center-card"><span class="art">⟦crown⟧</span><h2>جاري فتح اللعبة…</h2><p class="sub">الرمز <b dir="ltr">${room}</b> — ثواني وتصير مدير اللعبة</p><div class="loader"><i></i><i></i><i></i></div></div></div>`;
+      return `<div class="page">${NAV("مدير اللعبة", TOOLS(`<button data-a="link">⟦qr⟧</button>`))}<div class="card"><h2>إعداد التحدي</h2><p class="sub">ما لقينا لعبة شغالة بالرمز <b dir="ltr">${room}</b>، جهّز لعبة جديدة</p>${gridForm(prefs("grid"), true)}</div>${ui.link ? linkModal() : ""}</div>`;
     }
     return S.mode === "room" ? pageRoomHost() : S.mode === "speed" ? pageSpeedHost() : pageGridHost();
   }
@@ -1018,7 +1026,7 @@ document.addEventListener("click", (e) => {
     case "copy": navigator.clipboard?.writeText(d.u).then(() => toast("انتسخ الرابط"), () => prompt("انسخ الرابط", d.u)); return;
     case "link": ui.link = true; render(); return;
     case "linkClose": ui.link = false; render(); return;
-    case "panel": ui.panel = ui.panel === d.p || !d.p ? null : d.p; render(); return;
+    case "panel": ui.panel = ui.panel === d.p || !d.p ? null : d.p; render(); if (ui.panel) setTimeout(() => document.querySelector(`#${ui.panel === "names" ? "names" : ui.panel}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); return;
     case "menuClose": ui.menu = null; render(); return;
     case "preset": { const [c1, c2] = d.c.split(","); const f = el.closest("form"); for (const [n, c] of [["c1", c1], ["c2", c2]]) { const r = f.querySelector(`input[name="${n}"][value="${c}"]`); if (r) r.checked = true; f.querySelector(`input[name="${n}_x"]`).value = c.toLowerCase(); ui.custom = { ...(ui.custom || {}), [n]: false }; } applyColors([c1, c2]); return; }
     // تحدي الحروف
@@ -1093,7 +1101,11 @@ document.addEventListener("submit", (e) => {
     const cats = f.getAll("cat").map(Number), p = readGrid(f);
     const o = { timer: +f.get("timer"), bells: f.has("bells"), cats: cats.length ? cats : S.cats, colors: p.colors };
     if (role === "host") o.show = readShow(f);
-    G.settings(S, o); ui.panel = null; commit(); toast("انحفظت الإعدادات");
+    const newSize = +f.get("size") || S.size;
+    if (newSize !== S.size && S.owner.some(Boolean) && !S.win && !confirm("تغيير الحجم يمسح اللوحة الحالية ويبدأ جولة جديدة. تكمل؟")) return;
+    G.settings(S, o); G.names(S, String(f.get("a") || "").trim(), String(f.get("b") || "").trim());
+    if (newSize !== S.size) { S.size = newSize; S.owner = Array(newSize * newSize).fill(0); G.round(S); S.round--; const pp = prefs("grid"); pp.size = newSize; ls.set("abjad:prefs:grid", pp); }
+    ui.panel = null; commit(); toast("انحفظت الإعدادات");
   } else if (id === "rset") { S.show = readShow(f); const p = prefs("room"); p.show = S.show; ls.set("abjad:prefs:room", p); ui.panel = null; commit(); }
   else if (id === "myname") { ls.set("abjad:myname", String(f.get("n")).trim()); toast("انحفظ اسمك"); }
   else if (id === "qanswer") { const X = role === "host" ? S : D; SP.answer(X, f.get("text")); if (X === D) { saveDaily(); render(); } else commit(); }

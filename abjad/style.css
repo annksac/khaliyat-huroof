@@ -377,6 +377,16 @@ details{border-radius:0}
 .hx text{paint-order:stroke;stroke:transparent}
 .team,.ctl .team{border-radius:0!important}
 
+.codebox{margin:22px auto 0;max-width:560px;border:1.5px solid var(--line);background:#f7f9ff;padding:16px;display:grid;gap:10px;text-align:center}
+.codebox b{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink)}
+.codebox .codein{background:white}
+.center-card{text-align:center;justify-items:center}
+.loader{display:flex;gap:8px;justify-content:center}
+.loader i{width:14px;height:16px;background:var(--blue);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);animation:blink 1s infinite alternate}
+.loader i:nth-child(2){animation-delay:.2s;background:var(--lime)}.loader i:nth-child(3){animation-delay:.4s}
+.panel h3{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px}
+.panel .qr{width:120px;border:1.5px solid var(--line)}
+@keyframes blink{to{opacity:.25}}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}
