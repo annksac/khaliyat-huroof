@@ -689,3 +689,12 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .bellwait .loader i{background:#c9ccd6!important}
 
 .qrcard small.inok{color:#1a8f4a;font-weight:900}.qrcard small.inwait{color:#b4232a;font-weight:800}
+.seg:has(>label:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:560px){.seg:has(>label:nth-child(4)){grid-template-columns:1fr 1fr}}
+.modal.still,.modal.still .qbox{animation:none!important}
+/* زر «ما أعرف» بجوال الجرس (النمط التلقائي) */
+.giveup{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 auto 14px;min-width:min(60vw,220px);padding:12px 22px;border-radius:999px;border:1.5px solid #d6dbea;background:#fff;color:#2a2f3a;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #d6dbea;transition:transform .06s,box-shadow .06s}
+.giveup:active{transform:translateY(3px);box-shadow:0 0 0 #d6dbea}
+.giveup svg{width:19px;height:19px;color:#b4232a}
+.gavenote{margin:0 auto 14px;max-width:320px;color:#5b6070;font-size:14px;display:flex;gap:6px;align-items:center;justify-content:center;text-align:center}
+.gavenote svg{width:16px;height:16px;flex:none;color:#b4232a}
