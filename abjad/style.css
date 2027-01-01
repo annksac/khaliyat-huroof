@@ -667,3 +667,23 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 
 /* إعداد التحدي: نعرض بس الخيارات اللي تهم الطريقة المختارة */
 .w-one .no-one,.w-one .only-two,.w-one .only-auto,.w-two .only-one,.w-two .only-auto,.w-auto .no-auto,.w-auto .only-one,.w-auto .only-two{display:none!important}
+
+/* ── زر الجرس بالجوال: زر بارز بحافة جانبية فوق قاعدة بيضاء، ينضغط لتحت زي الأزرار الحقيقية ── */
+.bellwait h2,.bellwait p{color:#111!important}
+.bellwait .loader{justify-content:center}
+.bellbase{position:relative;width:min(74vw,292px);aspect-ratio:1;margin:18px auto 22px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #e1e6f3,0 12px 28px rgba(11,31,122,.14);display:grid;place-items:center}
+.bellbase.live::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--c1);animation:halo 1.8s ease-out infinite;pointer-events:none}
+.bellbase.t2.live::after{border-color:var(--c2)}
+@keyframes halo{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.12);opacity:0}}
+.bellbase.won{box-shadow:0 0 0 1.5px #e1e6f3,0 0 0 8px var(--c1),0 0 40px var(--c1)}
+.bellbase.t2.won{box-shadow:0 0 0 1.5px #e1e6f3,0 0 0 8px var(--c2),0 0 40px var(--c2)}
+.bellpage .phoneBell{width:82%!important;margin:0!important;border:0;border-radius:50%;background:var(--c1)!important;color:var(--t1)!important;gap:6px;
+  box-shadow:inset 0 8px 0 rgba(255,255,255,.16),inset 0 -6px 0 rgba(0,0,0,.08),0 10px 0 var(--d1),0 16px 18px rgba(11,31,122,.25)!important;
+  transform:translateY(-6px);transition:transform .06s ease,box-shadow .06s ease;animation:none!important;filter:none}
+.bellpage .phoneBell.t2{background:var(--c2)!important;color:var(--t2)!important;box-shadow:inset 0 8px 0 rgba(255,255,255,.2),inset 0 -6px 0 rgba(0,0,0,.08),0 10px 0 var(--d2),0 16px 18px rgba(11,31,122,.2)!important}
+.bellpage .phoneBell svg{width:min(22vw,84px)!important;height:min(22vw,84px)!important;filter:drop-shadow(0 2px 0 rgba(0,0,0,.12))}
+.bellpage .phoneBell span{font-size:18px;font-weight:900;line-height:1.4;padding:0 18px}
+.bellpage .phoneBell.pressed,.bellpage .phoneBell.live:active,.bellpage .phoneBell.won{transform:translateY(4px)!important;box-shadow:inset 0 6px 0 rgba(255,255,255,.12),inset 0 -4px 0 rgba(0,0,0,.1),0 0 0 var(--d1),0 4px 8px rgba(11,31,122,.25)!important}
+.bellpage .phoneBell.t2.pressed,.bellpage .phoneBell.t2.live:active,.bellpage .phoneBell.t2.won{box-shadow:inset 0 6px 0 rgba(255,255,255,.14),inset 0 -4px 0 rgba(0,0,0,.1),0 0 0 var(--d2),0 4px 8px rgba(11,31,122,.2)!important}
+.bellpage .phoneBell.off{filter:grayscale(.9);opacity:.5!important}
+.bellwait .loader i{background:#c9ccd6!important}

@@ -5,7 +5,7 @@
 import { Q, CATS, TYPES } from "./questions.js?v=2";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
-const APP_V = 31; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+const APP_V = 32; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
 fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
   if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
     sessionStorage.setItem("abjad:upd", String(j.v));
@@ -1101,7 +1101,7 @@ function bellAnswer(B, t) { // خانة كتابة الجواب: دايم موج
 }
 function pageBell() {
   const B = V, t = bellTeam, nm = ls.get("abjad:myname") || "";
-  if (!B || B.mode !== "grid") return `<div class="game bellpage">${NAV("جرس الحروف", TOOLS())}<section class="panel narrow"><h2 class="ink${t + 1}">${t ? "الفريق الثاني" : "الفريق الأول"}</h2><p>${online ? "بانتظار مدير اللعبة…" : "جارٍ ربط الجرس…"}</p></section></div>`;
+  if (!B || B.mode !== "grid") return `<div class="game bellpage">${NAV("جرس الحروف", TOOLS())}<section class="panel narrow bellwait"><h2>${t ? "الفريق الثاني" : "الفريق الأول"}</h2><p>${online ? "بانتظار اللعبة…" : "جارٍ ربط الجرس…"}</p><div class="loader"><i></i><i></i><i></i></div></section></div>`;
   const c = B.cur, r = c?.ring;
   let st, can = false, mine = false, tm = null;
   if (B.win) st = "انتهى التحدي";
@@ -1119,7 +1119,7 @@ function pageBell() {
     <section class="panel narrow">
       <h2 class="ink${t + 1}">فريق ${esc(B.names[t])}</h2>${nm ? `<p class="meName">⟦users⟧ ${esc(nm)}</p>` : ""}
       ${c ? `<strong>حرف «${esc(B.letters[c.cell])}»</strong>${tm ? timeTag(tm) : ""}` : ""}
-      <button class="phoneBell t${t + 1}${mine ? " won" : ""}${can ? " live" : ""}${!can && !mine && c ? " off" : ""}" data-a="ring"${can ? "" : " aria-disabled=\"true\""}>${BELL_FILL}<span>${esc(st)}</span></button>
+      <div class="bellbase t${t + 1}${can ? " live" : ""}${mine ? " won" : ""}"><button class="phoneBell t${t + 1}${mine ? " won" : ""}${can ? " live" : ""}${!can && !mine && c ? " off" : ""}" data-a="ring"${can ? "" : " aria-disabled=\"true\""}>${BELL_FILL}<span>${esc(st)}</span></button></div>
       ${c && B.show.bell ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : ""}
       ${canPick(B, t) ? pickerUI(B, t) : ""}
       ${bellAnswer(B, t)}
