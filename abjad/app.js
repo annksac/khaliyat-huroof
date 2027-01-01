@@ -50,6 +50,7 @@ function qrSvg(text) {
 }
 const qrLink = (url, label) => `<a class="qr" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(label || "افتح")}">${qrSvg(url)}</a>`;
 function newCode() { const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c = ""; for (let i = 0; i < 4; i++) c += abc[Math.floor(rnd() * abc.length)]; return c; }
+const BELL_FILL = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.8c-.7 0-1.2.5-1.2 1.2v.7A6.6 6.6 0 0 0 5.4 10.2v4.1l-1.7 2.3c-.4.6 0 1.4.7 1.4h15.2c.7 0 1.1-.8.7-1.4l-1.7-2.3v-4.1a6.6 6.6 0 0 0-5.4-6.5V3c0-.7-.5-1.2-1.2-1.2Z"/><path d="M9.3 19.6a2.8 2.8 0 0 0 5.4 0Z"/></svg>`;
 const BELL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/></svg>`;
 
 // ── الأيقونات (Lucide — رخصة ISC) ──────────────────────────────────────────
@@ -124,6 +125,7 @@ function beep(f = 660, d = 0.35) {
   try { AC ??= new AudioContext(); const o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination); o.frequency.value = f; g.gain.value = 0.09; g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + d); o.start(); o.stop(AC.currentTime + d); } catch { /* */ }
 }
 const ding = () => { beep(880, 0.25); setTimeout(() => beep(1175, 0.45), 110); };
+const passSound = () => { beep(620, 0.09); setTimeout(() => beep(620, 0.09), 130); setTimeout(() => beep(990, 0.3), 260); };
 const fanfare = () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.35), 120 * i));
 const buzzMe = (p = [180, 80, 180]) => { try { navigator.vibrate?.(p); } catch { /* */ } };
 document.addEventListener("pointerdown", () => { try { AC ??= new AudioContext(); AC.resume?.(); } catch { /* */ } }, { once: true });
@@ -186,7 +188,25 @@ function prefs(mode = "grid") {
   const d = { grid: { size: 5, timer: 15, cats: [0, 1, 2, 3, 4], first: 0, names: ["الصقور", "النمور"], colors: DEFC, bells: true, show: defShow() }, room: { teams: false, seconds: 20, total: 10, cats: [0, 1, 2, 3, 4], show: defShow() }, speed: { level: 1, self: false, seconds: 30, total: 10 } }[mode];
   return { ...d, ...(ls.get(`abjad:prefs:${mode}`) || {}) };
 }
-function makeLetters(n) { const k = n * n; if (k <= LETTERS.length) return shuffle(LETTERS).slice(0, k); return shuffle([...LETTERS, ...shuffle(LETTERS).slice(0, k - LETTERS.length)]); }
+// الحروف المتكررة (في اللوحة الكبيرة) ما تكون جنب بعض — نحاول نبعدها خليتين، وإذا ما ضبط خلية وحدة
+function makeLetters(n) {
+  const k = n * n; if (k <= LETTERS.length) return shuffle(LETTERS).slice(0, k);
+  const pool = [...LETTERS, ...shuffle(LETTERS).slice(0, k - LETTERS.length)];
+  for (const gap of [2, 1]) for (let t = 0; t < 200; t++) { const r = placeApart(pool, n, gap); if (r) return r; }
+  return shuffle(pool);
+}
+function placeApart(pool, n, gap) {
+  const out = Array(n * n).fill(null), cnt = {};
+  pool.forEach((l) => (cnt[l] = (cnt[l] || 0) + 1));
+  const bag = shuffle(pool).sort((a, b) => cnt[b] - cnt[a]); // المتكرر أول
+  const zone = (i) => { let z = new Set([i]); for (let d = 0; d < gap; d++) for (const x of [...z]) nbrs(x, n).forEach((y) => z.add(y)); z.delete(i); return z; };
+  for (const L of bag) {
+    const free = out.map((v, i) => i).filter((i) => out[i] == null && (cnt[L] < 2 || ![...zone(i)].some((j) => out[j] === L)));
+    if (!free.length) return null;
+    out[free[Math.floor(rnd() * free.length)]] = L;
+  }
+  return out;
+}
 function create(mode, p) {
   ls.set(`abjad:prefs:${mode}`, p);
   const b0 = { v: 2, mode, id: rid(), rev: 0, host: null };
@@ -227,8 +247,8 @@ function checkWin(X) {
 function snap(X) { X.hist.push({ owner: [...X.owner], turn: X.turn, win: X.win, score: [...X.score], rounds: [...X.rounds] }); if (X.hist.length > 60) X.hist.shift(); }
 function poolFor(X, cell) { const p = BY[X.letters[cell]].filter((k) => X.cats.includes(Q[k][3])); return p.length ? p : BY[X.letters[cell]]; }
 const G = {
-  open(X, i) { if (X.win || X.owner[i] || X.cur) return; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.timer, frozen: null, by: X.turn, ring: null, tried: [] }; },
-  other(X) { const c = X.cur; if (!c) return; c.qi = pickFrom(poolFor(X, c.cell), c.qi); Object.assign(c, { rev: false, t0: Date.now(), frozen: null, ring: null, tried: [], check: null }); },
+  open(X, i) { if (X.win || X.owner[i] || X.cur) return; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.bells ? 0 : X.timer, frozen: null, by: X.turn, ring: null, tried: [], all: false }; }, // مع الجرس ما فيه وقت لين أحد يضغط
+  other(X) { const c = X.cur; if (!c) return; c.qi = pickFrom(poolFor(X, c.cell), c.qi); Object.assign(c, { rev: false, t0: Date.now(), frozen: null, ring: null, tried: [], check: null, all: false, dur: X.bells ? 0 : X.timer }); },
   reveal(X) { const c = X.cur; if (!c) return; c.rev = !c.rev; if (c.rev && c.frozen == null) c.frozen = remain(c); },
   retime(X) { const c = X.cur; if (!c) return; if (c.ring) { if (c.ring.dur) c.ring.t0 = Date.now(); } else { c.t0 = Date.now(); c.frozen = null; } },
   close(X) { X.cur = null; },
@@ -242,18 +262,19 @@ const G = {
   // أول من ضغط الجرس: يبدأ له وقت إجابة بنفس وقت السؤال
   ring(X, team, name, at) {
     const c = X.cur;
-    if (!X.bells || !c || c.ring || c.rev || c.tried.includes(team) || remain(c) <= 0) return false;
+    if (!X.bells || !c || c.ring || c.rev || c.all || c.tried.includes(team) || remain(c) <= 0) return false;
     c.frozen = remain(c);
     c.ring = { team, name: String(name || "").slice(0, 24), at, t0: Date.now(), dur: X.timer, pass: false }; c.check = null;
     return true;
   },
-  // ما جاوب أو جاوب غلط: الفرصة للفريق الثاني بوقت مفتوح، وإذا ما بقى أحد ينكشف الجواب
+  // ما جاوب أو خلص وقته أو جاوب غلط: الفرصة للفريق الثاني بوقت مفتوح، وإذا غلطوا بعد ينفتح السؤال للجميع
   pass(X) {
     const c = X.cur; if (!c || !c.ring) return;
     c.tried.push(c.ring.team); c.check = null;
     const o = 1 - c.ring.team;
     if (!c.tried.includes(o)) c.ring = { team: o, name: "", at: 0, t0: Date.now(), dur: 0, pass: true };
-    else { c.ring = null; c.rev = true; }
+    else { c.ring = null; c.all = true; }
+    passSound();
   },
   nobody(X) { const c = X.cur; if (!c) return; if (c.ring) c.tried.push(c.ring.team); c.ring = null; c.rev = true; c.frozen = c.frozen ?? remain(c); },
   setCell(X, i, o) { snap(X); X.owner[i] = o; X.win = null; checkWin(X); },
@@ -406,7 +427,8 @@ function events(P, N) { // أصوات وتنبيهات عند تغيّر الح�
   if (N.mode === "grid") {
     if (N.win && !P.win) { fanfare(); confetti(); }
     const a = N.cur?.ring, b = P.cur?.ring;
-    if (a && (!b || a.team !== b.team || a.t0 !== b.t0)) { ding(); if (role === "bell" && a.team === bellTeam) buzzMe([300]); }
+    if (a && (!b || a.team !== b.team || a.t0 !== b.t0)) { if (a.pass) passSound(); else ding(); if (role === "bell" && a.team === bellTeam) buzzMe([300]); }
+    if (N.cur?.all && !P.cur?.all) passSound();
   } else if (N.mode === "room") {
     if (N.buzz && N.buzz !== P.buzz) { ding(); if (N.buzz === me) buzzMe([300]); }
     if (N.phase === "done" && P.phase !== "done") { fanfare(); confetti(); }
@@ -420,7 +442,7 @@ function onAction(m) {
   if (!S || (S.host && S.host !== me)) return; // فيه جهاز مدير ثاني هو المسؤول
   if (m.t === "ring" || m.t === "buzz") { // نجمع الضغطات 350ms ونختار الأسبق بوقت الضغطة الفعلي
     pending.push(m);
-    if (!pendTimer) pendTimer = setTimeout(settleRings, 350);
+    if (!pendTimer) pendTimer = setTimeout(settleRings, 180);
     return;
   }
   if (m.t === "join" && S.mode === "room") { R.join(S, m.id, m.name, m.team); commit(); }
@@ -448,7 +470,7 @@ function netUI() {
 
 // ── أجزاء الواجهة ────────────────────────────────────────────────────────
 const NAV = (title, tools = "") => `<header><nav class="wrap"><a class="logo" href="${base}">أبجد<span>✦</span></a>${title ? `<div class="navtitle">${title}</div>` : ""}<div class="tools">${tools}</div></nav></header>`;
-const TOOLS = (extra = "") => `${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
+const TOOLS = (extra = "") => `${role === "tv" ? `<button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button>` : ""}${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
 const FEED = `mailto:${MAIL}?subject=${encodeURIComponent("شاركنا رأيك — أبجد")}`;
 const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">⟦book⟧ بنك الأسئلة</a> · <a href="${FEED}">⟦msg⟧ شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">⟦mail⟧ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ⟦ext⟧</a></div></footer>`;
 const timeTag = (x) => (x && x.dur ? `<span class="time" data-timer>⟦timer⟧ ${ar(Math.ceil(remain(x)))}</span>` : "");
@@ -490,25 +512,27 @@ function ringCircle(B, big) {
   const cls = `ringc${big ? " big" : ""}`;
   if (c.ring) {
     const t = c.ring.team, n = esc(B.names[t]);
-    const txt = c.ring.pass ? `<b>الفرصة لفريق ${n}</b><small>وقت مفتوح</small>` : `<b>${n}</b><small>${c.ring.name ? esc(c.ring.name) + " — " : ""}ضغط أسرع!</small>${timeTag(c.ring)}`;
-    return `<div class="${cls} on t${t + 1}"><div class="disc">${BELL_SVG}</div>${txt}</div>`;
+    const txt = c.ring.pass ? `<b>${n} يجاوبون</b><small>الفرصة انتقلت لهم — وقت مفتوح</small>` : `<b>${n}</b><small>${c.ring.name ? esc(c.ring.name) + " — " : ""}ضغط أسرع!</small>${timeTag(c.ring)}`;
+    return `<div class="${cls} on t${t + 1}"><div class="disc">${BELL_FILL}</div>${txt}</div>`;
   }
+  if (c.all) return `<div class="${cls} split"><div class="disc">${BELL_FILL}</div><b>الجواب مفتوح للجميع</b><small>أي فريق يعرف يجاوب</small></div>`;
   const open = [0, 1].filter((t) => !c.tried.includes(t));
-  if (open.length === 1) return `<div class="${cls} on t${open[0] + 1} soft"><div class="disc">${BELL_SVG}</div><b>الفرصة لفريق ${esc(B.names[open[0]])}</b></div>`;
-  return `<div class="${cls} split"><div class="disc">${BELL_SVG}</div><b>جرس الفريقين</b><small>أول من يضغط يجاوب</small></div>`;
+  if (open.length === 1) return `<div class="${cls} on t${open[0] + 1} soft"><div class="disc">${BELL_FILL}</div><b>الفرصة لفريق ${esc(B.names[open[0]])}</b></div>`;
+  return `<div class="${cls} split"><div class="disc">${BELL_FILL}</div><b>جرس الفريقين</b><small>أول من يضغط يجاوب</small></div>`;
 }
 function qhead(B, c) {
   const team = c.ring ? c.ring.team : c.by, L = B.letters[c.cell];
-  const lab = c.rev ? "انكشف الجواب" : !B.bells ? esc(B.names[c.by]) : c.ring ? (c.ring.pass ? "الفرصة لفريق " : "سبق بالجرس · ") + esc(B.names[c.ring.team]) : c.tried.length === 1 ? "الفرصة لفريق " + esc(B.names[1 - c.tried[0]]) : "جرس الفريقين";
+  const lab = c.rev ? "انكشف الجواب" : c.all ? "الجواب مفتوح للجميع" : !B.bells ? esc(B.names[c.by]) : c.ring ? (c.ring.pass ? "الفرصة لفريق " : "سبق بالجرس · ") + esc(B.names[c.ring.team]) : c.tried.length === 1 ? "الفرصة لفريق " + esc(B.names[1 - c.tried[0]]) : "جرس الفريقين";
   return `<div class="qhead"><span class="lt t${team + 1}">${esc(L)}</span><span>${lab}<br><span class="cat">${esc(CATS[Q[c.qi][3]])}</span></span>${c.ring || c.rev ? "" : timeTag(c)}</div>`;
 }
 // أزرار الحكم بعد الجرس (للمدير وللشاشة الواحدة)
 function ringControls(B) {
-  const c = B.cur, r = c.ring, n = esc(B.names[r.team]), over = r.dur && remain(r) <= 0;
-  if (r.pass) return `<div class="judgebox"><p>الفرصة لفريق <b class="ink${r.team + 1}">${n}</b> (وقت مفتوح)</p><div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">⟦check⟧ جاوبوا صح</button><button class="btn red" data-a="nobody">⟦x⟧ ما أحد جاوب — اكشف الجواب</button></div></div>`;
-  return `<div class="judgebox${over ? " over" : ""}"><p>${over ? `انتهى وقت <b class="ink${r.team + 1}">${n}</b> — هل جاوبوا صح؟` : `<b class="ink${r.team + 1}">${n}</b> ضغطوا الجرس — ينتظرون جوابهم`}</p>
-    <div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">⟦check⟧ جاوبوا صح</button><button class="btn red" data-a="pass">⟦x⟧ ${over ? "ما جاوبوا" : "خطأ"} — الفرصة للفريق الثاني</button></div></div>`;
+  const c = B.cur, r = c.ring, n = esc(B.names[r.team]);
+  if (r.pass) return `<div class="judgebox"><p><b class="ink${r.team + 1}">${n}</b> يجاوبون الحين (وقت مفتوح)</p><div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">⟦check⟧ جاوبوا صح</button><button class="btn red" data-a="pass">⟦x⟧ غلط — افتح للجميع</button></div></div>`;
+  return `<div class="judgebox"><p><b class="ink${r.team + 1}">${n}</b> ضغطوا الجرس — إذا خلص وقتهم تنتقل الفرصة تلقائيًا</p>
+    <div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">⟦check⟧ جاوبوا صح</button><button class="btn red" data-a="pass">⟦x⟧ غلط — الفرصة للفريق الثاني</button></div></div>`;
 }
+const allControls = (B) => `<div class="judgebox"><p>الجواب مفتوح للجميع — مين جاوب صح؟</p><div class="pair"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button></div><div class="pair"><button class="btn red" data-a="other">⟦redo⟧ ما حد عرف — سؤال جديد</button><button class="btn line" data-a="reveal">⟦eye⟧ اكشف الجواب</button></div></div>`;
 
 // ── الصفحة الرئيسية ──────────────────────────────────────────────────────
 const ICONS = { grid: "⟦hex⟧", speed: "⟦zap⟧", room: "⟦users⟧", daily: "⟦cal⟧" };
@@ -546,6 +570,7 @@ const catChips = (cats) => `<div class="fld"><b>الفئات</b><div class="chip
 const showChips = (sh, bellLabel = "جوالات الجرس") => `<div class="fld"><b>وين يظهر نص السؤال؟</b><div class="chips"><label><input type="checkbox" name="sh_ctl"${sh.ctl ? " checked" : ""}>جوال مدير اللعبة</label><label><input type="checkbox" name="sh_tv"${sh.tv ? " checked" : ""}>شاشة العرض</label><label><input type="checkbox" name="sh_bell"${sh.bell ? " checked" : ""}>${bellLabel}</label></div><small class="note">الجواب يظهر دائمًا عند مدير اللعبة، وعلى الباقين بس إذا كشفته.</small></div>`;
 const readShow = (f) => ({ ctl: f.has("sh_ctl"), tv: f.has("sh_tv"), bell: f.has("sh_bell") });
 const TIMERS = [10, 15, 20, 30, 45, 60, 90, 0];
+const secField = (v, label = "وقت الإجابة بعد ضغط الجرس") => `<div class="fld"><b>${label}</b><div class="secin"><input type="number" name="timer" min="0" max="60" step="1" inputmode="numeric" value="${+v || 0}"><span>ثانية</span></div><div class="quick">${[3, 5, 10, 15, 20, 30, 45, 60].map((n) => `<button type="button" data-a="setsec" data-v="${n}" class="${+v === n ? "on" : ""}">${ar(n)}</button>`).join("")}<button type="button" data-a="setsec" data-v="0" class="${+v ? "" : "on"}">بدون</button></div><small class="note">أي رقم من ٠ إلى ٦٠. المؤقت ما يبدأ مع السؤال، يبدأ أول ما فريق يضغط الجرس (وبدون جرس يبدأ مع السؤال).</small></div>`;
 const timerSel = (name, val, list = TIMERS) => `<select name="${name}">${list.map((v) => `<option value="${v}"${+val === v ? " selected" : ""}>${v ? ar(v) + " ثانية" : "بلا مؤقت"}</option>`).join("")}</select>`;
 const swatches = (name, val) => `<div class="swatches">${PALETTE.map(([c, n]) => `<label title="${n}" style="--sw:${c}"><input type="radio" name="${name}" value="${c}"${String(val).toLowerCase() === c.toLowerCase() ? " checked" : ""}><i></i></label>`).join("")}<label class="custom" title="لون ثاني"><input type="color" name="${name}_x" value="${esc(val)}"></label></div>`;
 const colorFields = (cols) => `<div class="fld"><b>ألوان الفرق</b><div class="pair colorsel"><div><small>لون الفريق الأول (أعلى↔أسفل)</small>${swatches("c1", cols[0])}</div><div><small>لون الفريق الثاني (يمين↔يسار)</small>${swatches("c2", cols[1])}</div></div>
@@ -558,7 +583,8 @@ function gridForm(p, inGame) {
     <div class="pair"><label class="ink1">الفريق الأول<input name="a" value="${esc(p.names[0])}" maxlength="18" required></label><label class="ink2">الفريق الثاني<input name="b" value="${esc(p.names[1])}" maxlength="18" required></label></div>
     ${colorFields(cols)}
     <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "أقل · ٢٥ خلية"], [7, "٧ × ٧", "أكثر · ٤٩ خلية"]], p.size)}</div>
-    <div class="pair"><label>وقت السؤال${timerSel("timer", p.timer)}</label><label>يبدأ اللعب<select name="first"><option value="0"${p.first === 0 ? " selected" : ""}>الفريق الأول</option><option value="1"${p.first === 1 ? " selected" : ""}>الفريق الثاني</option></select></label></div>
+    ${secField(p.timer)}
+    <div class="pair"><label>يبدأ اللعب<select name="first"><option value="0"${p.first === 0 ? " selected" : ""}>الفريق الأول</option><option value="1"${p.first === 1 ? " selected" : ""}>الفريق الثاني</option></select></label></div>
     <label class="check"><input type="checkbox" name="bells"${p.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
     <label class="check"><input type="checkbox" name="hostPlays"${p.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين</label>
     <small class="note" style="margin-top:-12px">ما يظهر للمدير الجواب أبد؛ يكتب جواب اللاعب والموقع يقول صح ولا خطأ (يتسامح مع الهمزات والأخطاء البسيطة).</small>
@@ -571,7 +597,7 @@ function gridForm(p, inGame) {
 function readGrid(f) {
   const cats = f.getAll("cat").map(Number);
   const col = (n) => (ui.custom?.[n] ? f.get(n + "_x") : f.get(n)) || f.get(n + "_x");
-  return { size: +f.get("size"), timer: +f.get("timer"), cats: cats.length ? cats : [0, 1, 2, 3, 4], first: +f.get("first"), names: [String(f.get("a")).trim() || "الأول", String(f.get("b")).trim() || "الثاني"], colors: [col("c1") || DEFC[0], col("c2") || DEFC[1]], bells: f.has("bells"), hostPlays: f.has("hostPlays"), show: readShow(f) };
+  return { size: +f.get("size"), timer: Math.max(0, Math.min(60, Math.round(+f.get("timer") || 0))), cats: cats.length ? cats : [0, 1, 2, 3, 4], first: +f.get("first"), names: [String(f.get("a")).trim() || "الأول", String(f.get("b")).trim() || "الثاني"], colors: [col("c1") || DEFC[0], col("c2") || DEFC[1]], bells: f.has("bells"), hostPlays: f.has("hostPlays"), show: readShow(f) };
 }
 function pageGridSetup() {
   applyColors(prefs("grid").colors);
@@ -603,10 +629,11 @@ function gridQuestionBox(B, who) { // who: local | host
   let mid = "";
   if (c.rev) mid = `${solTag(c.qi)}<p>من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div>`;
   else if (B.bells && c.ring) mid = `${answerArea(B, who)}${ringCircle(B)}${ringControls(B)}`;
+  else if (B.bells && c.all) mid = `${answerArea(B, who)}${ringCircle(B)}${allControls(B)}`;
   else if (B.bells) {
     mid = `${answerArea(B, who)}${ringCircle(B)}`;
     if (who === "local") mid += `<div class="pair">${[0, 1].map((t) => `<button class="btn ring t${t + 1}" data-a="ringLocal" data-t="${t}"${c.tried.includes(t) ? " disabled" : ""}>${BELL_SVG} ${esc(B.names[t])}</button>`).join("")}</div>`;
-    mid += `<p class="note" style="margin:0">أو احكم بيدك:</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="nobody">⟦eye⟧ ما أحد — اكشف الجواب</button></div>`;
+    mid += `<p class="note" style="margin:0">أو احكم بيدك:</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="other">⟦redo⟧ ما حد عرف — سؤال جديد</button></div><button class="linkbtn" data-a="reveal">⟦eye⟧ اكشف الجواب للجميع</button>`;
   } else {
     mid = who === "host" || B.hostPlays ? `${answerArea(B, who)}<p class="note" style="margin:0">من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div><button class="btn line sm" data-a="reveal">⟦eye⟧ اكشف الجواب للجميع</button>` : `<button class="btn wide" data-a="reveal">⟦eye⟧ كشف الإجابة</button>`;
   }
@@ -640,7 +667,8 @@ function panels() {
       <div class="pair"><label class="ink1">اسم الفريق الأول<input name="a" value="${esc(S.names[0])}" maxlength="18"></label><label class="ink2">اسم الفريق الثاني<input name="b" value="${esc(S.names[1])}" maxlength="18"></label></div>
       ${colorFields(S.colors || DEFC)}
       <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "٢٥ خلية"], [7, "٧ × ٧", "٤٩ خلية"]], S.size)}<small class="note">تغيير الحجم يبدأ جولة جديدة بلوحة جديدة.</small></div>
-      <label>وقت السؤال${timerSel("timer", S.timer)}</label>
+      ${secField(S.timer)}
+      <div class="fld"><b>حجم خط السؤال</b><div class="secin"><input type="range" name="qsize" min="0.6" max="1.4" step="0.05" value="${S.qsize || 1}" id="qsizeIn"><span id="qsizeOut">${ar(Math.round((S.qsize || 1) * 100))}٪</span></div><small class="note">يتغير على كل الشاشات. وعلى شاشة العرض فيه زر أ− وأ+ لو تبي تضبطه عليها بس.</small></div>
       <label class="check"><input type="checkbox" name="bells"${S.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
       <label class="check"><input type="checkbox" name="hostPlays"${S.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين (ما يشوف الجواب، يكتبه ويتصحح)</label>
       ${role === "host" ? showChips(S.show) : ""}
@@ -725,7 +753,8 @@ function pageBell() {
   else if (!c) st = "بانتظار السؤال";
   else if (!B.bells) st = "الجرس مقفل في هذي اللعبة";
   else if (c.rev) st = "انكشف الجواب";
-  else if (r) { mine = r.team === t; st = mine ? (r.pass ? "الفرصة لكم — جاوبوا" : "جاوبوا الآن!") : (r.pass ? "الفرصة لفريق " : "سبقكم فريق ") + B.names[r.team]; if (r.dur) tm = r; }
+  else if (c.all) st = "الجواب مفتوح للجميع — قولوا جوابكم";
+  else if (r) { mine = r.team === t; st = mine ? (r.pass ? "الفرصة انتقلت لكم — جاوبوا" : "جاوبوا الآن!") : (r.pass ? "الفرصة عند " : "سبقكم ") + B.names[r.team]; if (r.dur) tm = r; }
   else if (c.tried.includes(t)) st = "الفرصة للفريق الثاني";
   else if (remain(c) <= 0) st = "انتهى الوقت";
   else if (ui.rang === c.t0) st = "ضغطت! ننتظر…";
@@ -734,7 +763,7 @@ function pageBell() {
     <section class="panel narrow">
       <h2 class="ink${t + 1}">${esc(B.names[t])}</h2>
       ${c ? `<strong>حرف «${esc(B.letters[c.cell])}»</strong>${tm ? timeTag(tm) : ""}` : ""}
-      <button class="phoneBell t${t + 1}${mine ? " won" : ""}" data-a="ring"${can ? "" : " disabled"}>${BELL_SVG}<span>${esc(st)}</span></button>
+      <button class="phoneBell t${t + 1}${mine ? " won" : ""}${can ? " live" : ""}" data-a="ring"${can ? "" : " aria-disabled=\"true\""}>${BELL_FILL}<span>${esc(st)}</span></button>
       ${c && B.show.bell ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : ""}
       ${c && c.rev && B.show.bell ? solTag(c.qi) : ""}
       <form id="myname" class="seat"><input name="n" value="${esc(nm)}" placeholder="اسمك (اختياري)" maxlength="20"><button class="btn line sm">حفظ</button></form>
@@ -817,7 +846,7 @@ function pageRoomTV() {
   else if (X.phase !== "done") {
     const qi = X.qs[X.index];
     body = roomQ(X, "tv") + `<div data-timeup></div>` + TYPED(X);
-    if (X.phase === "judge") body += `<div class="ringc big on t1"><div class="disc">${BELL_SVG}</div><b>${pName(X, X.buzz)}</b><small>سبق بالجرس</small></div>`;
+    if (X.phase === "judge") body += `<div class="ringc big on t1"><div class="disc">${BELL_FILL}</div><b>${pName(X, X.buzz)}</b><small>سبق بالجرس</small></div>`;
     if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}`;
   } else body = `<div class="win">⟦trophy⟧ نتيجة التحدي</div>`;
   return `<div class="game tvgame">${NAV(TITLES.room, TOOLS())}<section class="wrap suite"><div class="panel session tv">${body}${scoresBox(X, false)}</div></section><div class="roomtag">${room}</div></div>`;
@@ -985,6 +1014,8 @@ function route() {
 function render() {
   const X = role === "host" || role === "local" ? S : V;
   applyColors(X?.mode === "grid" ? X.colors : role === "local" ? prefs("grid").colors : DEFC);
+  const qsz = (X?.qsize || 1) * (ls.get("abjad:qzoom") || 1); // حجم خط السؤال: من إعدادات المدير × تكبير هذا الجهاز
+  document.documentElement.style.setProperty("--qs", String(Math.max(0.5, Math.min(1.8, qsz))));
   const html = route();
   if (!html) return;
   const y = scrollY, ae = document.activeElement, focus = ae?.name || ae?.id, val = ae?.value;
@@ -1010,7 +1041,10 @@ function tick() {
     document.querySelectorAll("[data-timeup]").forEach((e) => (e.innerHTML = `<p class="urgent timeup">انتهى الوقت</p>`));
     if (timeUpFor !== key) {
       timeUpFor = key; beep(200, 0.6);
-      if (ctx.mode === "grid" && (role === "host" || role === "local")) { if (ctx.cur?.ring) buzzMe([200]); render(); }
+      if (ctx.mode === "grid" && (role === "host" || role === "local")) {
+        if (ctx.cur?.ring && !ctx.cur.ring.pass) { buzzMe([200]); G.pass(ctx); commit(); toast("خلص الوقت — الفرصة للفريق الثاني"); } // انتقال تلقائي
+        else render();
+      }
       if ((ctx.mode === "speed" && role === "host") || (ctx.mode === "daily" && role === "local")) { // انتهى الوقت = كشف أو إجابة فاضية
         if (ctx.phase === "ask") { if (ctx.self) SP.reveal(ctx); else SP.answer(ctx, ""); if (ctx === D) { saveDaily(); render(); } else commit(); }
       }
@@ -1060,6 +1094,8 @@ document.addEventListener("click", (e) => {
     case "linkClose": ui.link = false; render(); return;
     case "panel": ui.panel = ui.panel === d.p || !d.p ? null : d.p; render(); if (ui.panel) setTimeout(() => document.querySelector(`#${ui.panel === "names" ? "names" : ui.panel}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); return;
     case "menuClose": ui.menu = null; render(); return;
+    case "qzoom": { const z = Math.max(0.6, Math.min(1.6, Math.round(((ls.get("abjad:qzoom") || 1) + +d.d) * 10) / 10)); ls.set("abjad:qzoom", z); toast("حجم خط السؤال " + ar(Math.round(z * 100)) + "٪"); render(); return; }
+    case "setsec": { const fm = el.closest("form"); fm.querySelector('input[name="timer"]').value = d.v; fm.querySelectorAll('[data-a="setsec"]').forEach((b) => b.classList.toggle("on", b === el)); return; }
     case "preset": { const [c1, c2] = d.c.split(","); const f = el.closest("form"); for (const [n, c] of [["c1", c1], ["c2", c2]]) { const r = f.querySelector(`input[name="${n}"][value="${c}"]`); if (r) r.checked = true; f.querySelector(`input[name="${n}_x"]`).value = c.toLowerCase(); ui.custom = { ...(ui.custom || {}), [n]: false }; } applyColors([c1, c2]); return; }
     // تحدي الحروف
     case "decide": G.decide(S, +d.t); if (S.win) confetti(); commit(); return;
@@ -1074,7 +1110,8 @@ document.addEventListener("click", (e) => {
     case "becomeTV": go(link.tv(room, S?.mode || urlMode)); return;
     // الجرس: نرسل وقت الضغطة بساعة جهاز المدير عشان يعرف مين الأسبق فعلًا
     case "ring": {
-      if (!V?.cur) return;
+      if (Date.now() - (ui.downAt || 0) < 900) return; // انضغط أصلًا من أول لمسة
+      if (!V?.cur || el.getAttribute("aria-disabled")) return;
       const at = Date.now() - clockOff;
       ui.rang = V.cur.t0; buzzMe([60]); beep(460, 0.15);
       pub("a", { t: "ring", team: bellTeam, name: ls.get("abjad:myname") || "", id: me, at });
@@ -1088,7 +1125,7 @@ document.addEventListener("click", (e) => {
     case "kick": R.kick(S, d.id); commit(); return;
     case "rscore": R.score(S, d.id, +d.d); commit(); return;
     case "newRoom": if (S?.phase !== "done" && !confirm("تبي تنهي المجلس الحالي؟")) return; ls.del(HKEY); go(base + "#room"); return;
-    case "pbuzz": { const at = Date.now() - clockOff; ui.rang = V.t0; buzzMe([60]); beep(460, 0.15); pub("a", { t: "buzz", id: me, at }); render(); return; }
+    case "pbuzz": { if (Date.now() - (ui.downAt || 0) < 900) return; const at = Date.now() - clockOff; ui.rang = V.t0; buzzMe([60]); beep(460, 0.15); pub("a", { t: "buzz", id: me, at }); render(); return; }
     // سرعة البديهة وتحدي اليوم
     case "qreveal": case "qskip": case "qjudge": case "qnext": {
       const X = role === "host" ? S : D;
@@ -1105,6 +1142,17 @@ document.addEventListener("click", (e) => {
     case "unhide": el.classList.remove("hid"); return;
   }
 });
+// الجرس يستجيب من أول لمسة (قبل ما يكتمل الضغط)، ويبان إنه انضغط على طول
+document.addEventListener("pointerdown", (e) => {
+  const b = e.target.closest('[data-a="ring"],[data-a="pbuzz"]');
+  if (!b || b.disabled || b.getAttribute("aria-disabled")) return;
+  e.preventDefault(); ui.downAt = Date.now();
+  b.classList.add("pressed"); const sp = b.querySelector("span"); if (sp) sp.textContent = "ضغطت!";
+  const at = Date.now() - clockOff; buzzMe([50]); beep(880, 0.12);
+  if (b.dataset.a === "ring") { if (!V?.cur) return; ui.rang = V.cur.t0; pub("a", { t: "ring", team: bellTeam, name: ls.get("abjad:myname") || "", id: me, at }); }
+  else { ui.rang = V?.t0; pub("a", { t: "buzz", id: me, at }); }
+  setTimeout(render, 250);
+}, { passive: false });
 document.addEventListener("submit", (e) => {
   e.preventDefault();
   const id = e.target.id, f = new FormData(e.target);
@@ -1131,7 +1179,7 @@ document.addEventListener("submit", (e) => {
   } else if (id === "names") { G.names(S, String(f.get("a")).trim(), String(f.get("b")).trim()); ui.panel = null; commit(); toast("انحفظت"); }
   else if (id === "gset") {
     const cats = f.getAll("cat").map(Number), p = readGrid(f);
-    const o = { timer: +f.get("timer"), bells: f.has("bells"), hostPlays: f.has("hostPlays"), cats: cats.length ? cats : S.cats, colors: p.colors };
+    const o = { qsize: +f.get("qsize") || 1, timer: Math.max(0, Math.min(60, Math.round(+f.get("timer") || 0))), bells: f.has("bells"), hostPlays: f.has("hostPlays"), cats: cats.length ? cats : S.cats, colors: p.colors };
     if (role === "host") o.show = readShow(f);
     const newSize = +f.get("size") || S.size;
     if (newSize !== S.size && S.owner.some(Boolean) && !S.win && !confirm("تغيير الحجم يمسح اللوحة الحالية ويبدأ جولة جديدة. تكمل؟")) return;
@@ -1139,7 +1187,11 @@ document.addEventListener("submit", (e) => {
     if (newSize !== S.size) { S.size = newSize; S.owner = Array(newSize * newSize).fill(0); G.round(S); S.round--; const pp = prefs("grid"); pp.size = newSize; ls.set("abjad:prefs:grid", pp); }
     ui.panel = null; commit(); toast("انحفظت الإعدادات");
   } else if (id === "rset") { S.show = readShow(f); S.hostPlays = f.has("hostPlays"); const p = prefs("room"); p.show = S.show; ls.set("abjad:prefs:room", p); ui.panel = null; commit(); }
-  else if (id === "gcheck") { if (!S?.cur) return; const text = String(f.get("text") || "").trim(); const ok = matches(text, S.cur.qi); S.cur.check = { text, ok }; if (ok) beep(880); else { beep(300); buzzMe([120]); } commit(); }
+  else if (id === "gcheck") {
+    if (!S?.cur) return; const c = S.cur, text = String(f.get("text") || "").trim(), ok = matches(text, c.qi);
+    c.check = { text, ok }; if (ok) beep(880); else { beep(300); buzzMe([120]); } commit();
+    if (c.ring) { const key = c.t0 + ":" + c.ring.team + ":" + c.ring.t0; setTimeout(() => { const k = S.cur; if (!k || !k.ring || k.t0 + ":" + k.ring.team + ":" + k.ring.t0 !== key) return; if (ok) { G.decide(S, k.ring.team); if (S.win) confetti(); } else G.pass(S); commit(); }, 1300); }
+  }
   else if (id === "panswer") { pub("a", { t: "answer", id: me, text: String(f.get("text") || "").trim() }); ui.sent = V?.index + ":" + V?.t0; render(); }
   else if (id === "myname") { ls.set("abjad:myname", String(f.get("n")).trim()); toast("انحفظ اسمك"); }
   else if (id === "qanswer") { const X = role === "host" ? S : D; SP.answer(X, f.get("text")); if (X === D) { saveDaily(); render(); } else commit(); }
@@ -1152,6 +1204,7 @@ document.addEventListener("submit", (e) => {
 document.addEventListener("input", (e) => {
   const t = e.target, id = t.id, b = ui.bank;
   if (id === "lvsel") { ui.lv = +t.value; render(); return; }
+  if (id === "qsizeIn") { document.getElementById("qsizeOut").textContent = ar(Math.round(+t.value * 100)) + "٪"; document.documentElement.style.setProperty("--qs", String(+t.value * (ls.get("abjad:qzoom") || 1))); return; }
   if (t.name === "c1" || t.name === "c2" || t.name === "c1_x" || t.name === "c2_x") { // معاينة الألوان مباشرة
     const n = t.name.slice(0, 2), f = t.form;
     if (t.type === "color") { ui.custom = { ...(ui.custom || {}), [n]: true }; f.querySelectorAll(`input[name="${n}"]`).forEach((r) => (r.checked = false)); }

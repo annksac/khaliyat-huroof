@@ -393,6 +393,36 @@ details{border-radius:0}
 .checkres.bad{background:#fff0f2;color:var(--red);border-color:var(--red);animation:shake .4s}
 .tv .checkres{font-size:clamp(24px,2.6vw,44px)}
 .checkform input{font-size:18px}
+/* زر الجرس في الجوال: مسطح، بألوان الفريق الناقعة، ويستجيب من أول لمسة */
+button,a{touch-action:manipulation}
+.phoneBell{width:min(74vw,290px);aspect-ratio:1;border-radius:50%;margin:12px auto;display:grid;place-items:center;align-content:center;gap:10px;font-size:22px;background:var(--c1)!important;color:var(--t1)!important;opacity:1!important;box-shadow:inset 0 0 0 12px rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.18)!important;border:0;transition:transform .06s ease,box-shadow .06s ease;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.phoneBell.t2{background:var(--c2)!important;color:var(--t2)!important}
+.phoneBell svg{width:min(28vw,104px);height:min(28vw,104px)}
+.phoneBell span{font-weight:900;padding:0 18px;line-height:1.4}
+.phoneBell.live{animation:breathe 1.6s ease-in-out infinite}
+.phoneBell.pressed,.phoneBell.live:active{transform:scale(.93);box-shadow:inset 0 0 0 22px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.2)!important;animation:none}
+.phoneBell[aria-disabled]{cursor:default}
+.phoneBell.won{animation:ringpop .45s,glow 1.2s ease-in-out infinite}
+.phoneBell.won svg{animation:wiggle .5s ease 3}
+.ringc .disc svg{width:56%;height:56%}
+.secin{display:flex;align-items:center;gap:8px}
+.secin input{width:110px;font-size:22px;font-weight:900;text-align:center}
+.secin span{color:var(--muted)}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.quick button{min-width:44px;height:36px;border:1.5px solid #d2d9ef;font-size:15px;padding:0 8px}
+.quick button.on{background:var(--blue);color:white;border-color:var(--blue)}
+@keyframes breathe{50%{transform:scale(1.03)}}
+@keyframes glow{50%{box-shadow:inset 0 0 0 12px rgba(255,255,255,.35),0 0 0 14px color-mix(in srgb,currentColor 25%,transparent),0 6px 18px rgba(0,0,0,.18)}}
+/* حجم خط السؤال قابل للتحكم (--qs) وأصغر شوي عشان يطلع متصل */
+.qtext{font-size:calc(var(--qs,1) * clamp(20px,2.1vw,40px));line-height:1.65;text-wrap:balance}
+.tv .qtext{font-size:calc(var(--qs,1) * clamp(24px,2.6vw,52px))}
+.panel .qtext{font-size:calc(var(--qs,1) * 20px)}
+.bellpage .qtext{font-size:calc(var(--qs,1) * 19px)}
+.prompt{font-size:calc(var(--qs,1) * clamp(20px,2.2vw,38px));line-height:1.65;text-wrap:balance}
+.session.tv .prompt{font-size:calc(var(--qs,1) * clamp(24px,2.7vw,50px))}
+.sol{font-size:calc(var(--qs,1) * clamp(20px,2vw,38px))}
+.tv .sol{font-size:calc(var(--qs,1) * clamp(24px,2.6vw,50px))}
+.tools button{font-weight:900;font-size:17px}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}
