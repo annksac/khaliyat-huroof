@@ -5,7 +5,7 @@
 import { Q, CATS, TYPES } from "./questions.js?v=2";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
-const APP_V = 38; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+const APP_V = 39; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
 fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
   if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
     sessionStorage.setItem("abjad:upd", String(j.v));
@@ -391,11 +391,13 @@ function logMsg(X, t, name, text, ok, c) { // سجل كل اللي انكتب م
   X.last = { ...(X.last || {}), [t]: X.log[X.log.length - 1] };
 }
 // ── النمط التلقائي: بدون مدير، الشاشة تفتح الأسئلة وتقرأها، والأجراس تختار الحروف وتكتب الأجوبة ──
-const AUTO_PICK = 30000; // مهلة اختيار الحرف بالتلقائي (السؤال نفسه ما له وقت لين أحد يضغط الجرس)
+// بالتلقائي ما فيه مهلات: السؤال ما له وقت لين أحد يضغط الجرس، والحرف الجاي ينتظر لين ينختار ويتأكد
 const ringDur = (X) => (X.auto ? Math.max(+X.timer || 0, 12) : X.timer); // بالتلقائي الجواب ينكتب بالجوال فيحتاج وقت أطول شوي
-const canPick = (B, t) => !!B?.auto && !B.cur && !B.autoNext && !B.win && B.started !== false && B.picker === t;
-const bellSeen = [{}, {}]; // آخر مرة شفنا فيها كل جوال جرس (لكل فريق)
-const bellsIn = () => bellSeen.map((o) => Object.values(o).some((x) => Date.now() - x < 16000));
+// يختار الحرف الجاي: الشخص اللي جاوب صح بالذات (id)، ولو طلع ينتقل لواحد من فريقه
+const canPick = (B, t, id) => !!B?.auto && !B.cur && !B.autoNext && !B.win && B.started !== false && B.picker === t && (!id || !B.pickerId || B.pickerId === id);
+const hello = () => ({ t: "hello", role, id: me, team: bellTeam, name: ls.get("abjad:myname") || "" });
+const bellSeen = [{}, {}], bootAt = Date.now(); // آخر مرة شفنا فيها كل جوال جرس (لكل فريق): {at, name}
+const bellsIn = () => bellSeen.map((o) => Object.values(o).some((x) => Date.now() - x.at < 16000));
 function autoTick() {
   if (role !== "host" || !S || S.mode !== "grid" || !S.auto || S.win || (S.host && S.host !== me)) return;
   const now = Date.now(), c = S.cur;
@@ -408,9 +410,12 @@ function autoTick() {
       if (!S.autoNext) { S.autoNext = { cell: midCell(S.size), at: now + 5000 }; commit(); return; } // أول سؤال من الوسط بعد ٥ ثواني
     }
     if (S.autoNext && now >= S.autoNext.at) { const i = S.autoNext.cell; S.autoNext = null; if (!S.owner[i]) { G.open(S, i); if (S.cur) S.cur.by = S.picker || 0; } commit(); return; }
-    if (!S.autoNext && S.started !== false && now - (S.pickSince || now) > AUTO_PICK) { // ما اختاروا؟ نختار لهم حرف
-      const free = S.owner.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
-      if (free.length) { S.autoNext = { cell: free[Math.floor(rnd() * free.length)], at: now + 2500 }; commit(); }
+    if (!S.autoNext && S.started !== false && S.pickerId && now - bootAt > 12000) { // اللي جاوب صح طلع من الصفحة → الاختيار ينتقل لواحد من فريقه (السؤال ما يبدأ لين أحد يختار ويأكد)
+      const seen = bellSeen[S.picker || 0], alive = (id) => seen[id] && now - seen[id].at < 12000;
+      if (!alive(S.pickerId)) {
+        const alt = Object.entries(seen).filter(([, v]) => now - v.at < 12000).sort((a, b) => b[1].at - a[1].at)[0];
+        if (alt) { S.pickerId = alt[0]; S.pickerName = alt[1].name || ""; commit(); }
+      }
     }
     return;
   }
@@ -429,7 +434,10 @@ const G = {
     const fl = X.flash && X.flash.ok && X.flash.team === t && Date.now() - (X.flashAt || 0) < 4000 ? { name: X.flash.name, text: X.flash.text } : null;
     X.showAns = { id: rid(), qi: X.cur.qi, t, L: X.letters[X.cur.cell], at: Date.now(), f: fl }; // الجواب يظهر ٥ ثواني بعد كل حكم
     if (t >= 0) { X.owner[X.cur.cell] = t + 1; X.turn = t; X.score[t]++; } else X.turn = 1 - X.turn;
-    if (X.auto) { X.picker = t >= 0 ? t : 1 - (X.picker || 0); X.autoNext = null; X.pickSince = Date.now(); } // اللي جاوب صح يختار الحرف الجاي
+    if (X.auto) { // اللي جاوب صح (بنفسه) يختار الحرف الجاي
+      X.picker = t >= 0 ? t : 1 - (X.picker || 0); X.autoNext = null; X.pickSince = Date.now();
+      X.pickerId = t >= 0 && fl && X.flash?.by ? X.flash.by : null; X.pickerName = t >= 0 && fl ? fl.name || bellSeen[t][X.flash?.by]?.name || "" : "";
+    }
     X.cur = null; checkWin(X);
     if (X.win) fanfare(); else beep(t >= 0 ? 740 : 330);
   },
@@ -610,14 +618,14 @@ function connect() {
       }
     } else {
       c.subscribe([`${T}/hb`, `${T}/p/${me}`], { qos: 1 }); if (role === "tv") c.subscribe(`${T}/a`, { qos: 1 });
-      pub("a", { t: "hello", role, id: me, team: bellTeam }); ping();
+      pub("a", hello()); ping();
     }
     render();
   }, (topic, m, pkt) => {
     const k = topic.slice(T.length + 1);
     if (k === "s") return onState(m, pkt);
     if (role === "host") { if (k === "a") onAction(m); return; }
-    if (k === "a") { if (role === "tv" && m?.t === "need" && V && V.v === 2) { pub("s", V, true); pub("a", { t: "hello", role, id: me, team: bellTeam }); } return; } // المدير طلب اللعبة → الشاشة ترسلها بإعداداتها
+    if (k === "a") { if (role === "tv" && m?.t === "need" && V && V.v === 2) { pub("s", V, true); pub("a", hello()); } return; } // المدير طلب اللعبة → الشاشة ترسلها بإعداداتها
     if (k === "hb") { hostSeen = Date.now(); if (bestRtt > 5000 && m.t) clockOff = Date.now() - m.t; netUI(); return; }
     if (k === `p/${me}` && m.t === "pong") { // ضبط الساعة مع جهاز المدير (زي NTP)
       const now = Date.now(), rtt = now - m.c;
@@ -627,7 +635,7 @@ function connect() {
   });
   setInterval(() => {
     if (role === "host") pub("hb", { t: Date.now(), host: me });
-    else pub("a", { t: "hello", role, id: me, team: bellTeam });
+    else pub("a", hello());
     netUI();
     if (role === "host") { const tvOk = Date.now() - tvSeen < 20000; document.querySelectorAll(".tvstat").forEach((e) => { e.classList.toggle("ok", tvOk); const t = e.querySelector("span"); if (t) t.textContent = tvOk ? "شاشة العرض متصلة" : "شاشة العرض مو متصلة"; }); }
   }, 5000);
@@ -664,7 +672,8 @@ function events(P, N) { // أصوات وتنبيهات عند تغيّر الح�
 }
 function onAction(m) {
   if (!m || typeof m !== "object") return;
-  if (m.t === "hello") { if (m.role === "bell") { bellSeen[m.team ? 1 : 0][m.id] = Date.now(); autoTick(); } if (m.role === "tv") { const first = Date.now() - tvSeen > 15000; tvSeen = Date.now(); if (first) { publish(); render(); } } return; }
+  if (m.t === "hello") { if (m.role === "bell") { bellSeen[m.team ? 1 : 0][m.id] = { at: Date.now(), name: String(m.name || "").slice(0, 24) }; autoTick(); } if (m.role === "tv") { const first = Date.now() - tvSeen > 15000; tvSeen = Date.now(); if (first) { publish(); render(); } } return; }
+  if (m.t === "bye") { if (m.role === "bell") { delete bellSeen[m.team ? 1 : 0][m.id]; autoTick(); } return; } // جوال جرس سكّر الصفحة
   if (m.t === "ping") { pub(`p/${m.id}`, { t: "pong", c: m.c, h: Date.now() }); return; }
   if (!S || (S.host && S.host !== me)) return; // فيه جهاز مدير ثاني هو المسؤول
   if (m.t === "ring" || m.t === "buzz") { // نجمع الضغطات 350ms ونختار الأسبق بوقت الضغطة الفعلي
@@ -679,7 +688,7 @@ function onAction(m) {
   }
   if (m.t === "pick" && S.mode === "grid") { // فريق الدور اختار الحرف الجاي من جواله
     const t = m.team ? 1 : 0, i = +m.cell;
-    if (!canPick(S, t) || !(i >= 0 && i < S.owner.length) || S.owner[i]) return;
+    if (!canPick(S, t, m.id) || !(i >= 0 && i < S.owner.length) || S.owner[i]) return;
     S.autoNext = { cell: i, at: Math.max(Date.now() + 2500, (S.showAns?.at || 0) + ANS_MS + 600) };
     toast(`فريق ${S.names[t]} اختار حرف «${S.letters[i]}»`); beep(660, 0.15); commit(); return;
   }
@@ -821,7 +830,7 @@ function headline(B) {
     if (B.started === false) return `<h2>السؤال الأول من حرف «<em class="ink1">${esc(B.letters[midCell(B.size)])}</em>» اللي في الوسط</h2><small>يبدأ بعد لحظات · النمط التلقائي</small>`;
     if (B.autoNext?.same) return `<h2>سؤال جديد لنفس الحرف «<em class="ink${(B.picker || 0) + 1}">${esc(B.letters[B.autoNext.cell])}</em>»</h2><small>يبدأ بعد لحظات</small>`;
     if (B.autoNext) return `<h2>السؤال الجاي: حرف «<em class="ink${(B.picker || 0) + 1}">${esc(B.letters[B.autoNext.cell])}</em>»</h2><small>يبدأ بعد لحظات</small>`;
-    return `<h2>دور <em class="ink${(B.picker || 0) + 1}">فريق ${esc(B.names[B.picker || 0])}</em> يختار الحرف</h2><small>من جوال الجرس</small>`;
+    return `<h2>دور <em class="ink${(B.picker || 0) + 1}">فريق ${esc(B.names[B.picker || 0])}</em> يختار الحرف</h2><small>${B.pickerName ? `يختاره ${esc(B.pickerName)} من جواله` : "من جوال الجرس"} — السؤال الجاي يبدأ بعد ما يأكّد</small>`;
   }
   if (B.win) return `<div class="win">⟦trophy⟧ فاز فريق <em class="ink${B.win.team + 1}">${esc(B.names[B.win.team])}</em>! ⟦trophy⟧</div><small>الجولة ${ar(B.round)}</small>`;
   const L = B.cur ? B.letters[B.cur.cell] : "";
@@ -1187,7 +1196,7 @@ function pageBell() {
   const c = B.cur, r = c?.ring;
   let st, can = false, mine = false, tm = null;
   if (B.win) st = "انتهى التحدي";
-  else if (!c && B.auto) st = B.autoNext?.same ? `سؤال جديد لنفس الحرف «${B.letters[B.autoNext.cell]}»` : B.autoNext ? `السؤال الجاي: حرف «${B.letters[B.autoNext.cell]}»` : B.started === false ? (B.waitBells ? (B.waitBells[1 - t] ? "جاري تسجيل جوالكم…" : `ننتظر فريق ${B.names[1 - t]} يدخل على جرسه`) : "السؤال الأول يبدأ بعد لحظات") : B.picker === t ? "دوركم: اختاروا الحرف تحت" : `فريق ${B.names[B.picker || 0]} يختار الحرف`;
+  else if (!c && B.auto) st = B.autoNext?.same ? `سؤال جديد لنفس الحرف «${B.letters[B.autoNext.cell]}»` : B.autoNext ? `السؤال الجاي: حرف «${B.letters[B.autoNext.cell]}»` : B.started === false ? (B.waitBells ? (B.waitBells[1 - t] ? "جاري تسجيل جوالكم…" : `ننتظر فريق ${B.names[1 - t]} يدخل على جرسه`) : "السؤال الأول يبدأ بعد لحظات") : B.picker === t ? (B.pickerId && B.pickerId !== me ? `${B.pickerName || "اللي جاوب من فريقكم"} يختار الحرف الجاي` : "دورك: اختر الحرف الجاي تحت") : `فريق ${B.names[B.picker || 0]} يختار الحرف`;
   else if (!c) st = "بانتظار السؤال";
   else if (!B.bells) st = "الجرس مقفل في هذي اللعبة";
   else if (c.rev) st = "انكشف الجواب";
@@ -1205,7 +1214,7 @@ function pageBell() {
       <div class="bellbase t${t + 1}${can ? " live" : ""}${mine ? " won" : ""}"><button class="phoneBell t${t + 1}${mine ? " won" : ""}${can ? " live" : ""}${!can && !mine && c ? " off" : ""}" data-a="ring"${can ? "" : " aria-disabled=\"true\""}>${BELL_FILL}<span>${esc(st)}</span></button></div>
       ${B.auto && c && !c.rev && !B.win ? ((c.gave || []).includes(t) ? `<p class="gavenote">⟦flag⟧ قلتوا «ما نعرف» — إذا الفريق الثاني بعد ما عرف يجي سؤال جديد لنفس الحرف</p>` : `<button class="giveup" data-a="giveUp">⟦flag⟧ ما أعرف</button>`) : ""}
       ${c && B.show.bell ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : ""}
-      ${canPick(B, t) ? pickerUI(B, t) : ""}
+      ${canPick(B, t, me) ? pickerUI(B, t) : ""}
       ${bellAnswer(B, t)}
       ${c && c.rev && B.show.bell ? solTag(c.qi) : ""}
       <form id="myname" class="seat"><input name="n" value="${esc(nm)}" placeholder="اكتب اسمك" maxlength="20"><button class="btn line sm">${nm ? "تغيير الاسم" : "حفظ الاسم"}</button></form>
@@ -1221,7 +1230,7 @@ function pickerUI(B, t) {
   return `<div class="picker"><b>⟦hex⟧ دوركم — اختاروا الحرف الجاي</b><div class="ltiles">${list.map((i, k) => `<button class="ltile${k % 2 ? " alt" : ""}" data-a="pickL" data-i="${i}">${esc(B.letters[i])}</button>`).join("")}</div></div>`;
 }
 function pickConfirm(B, t) {
-  if (ui.pickCell == null || !canPick(B, t) || B.owner[ui.pickCell]) return "";
+  if (ui.pickCell == null || !canPick(B, t, me) || B.owner[ui.pickCell]) return "";
   const i = ui.pickCell;
   return `<div class="modal" data-a="pickNo"><div class="qbox sm" data-stop><span class="pickhex t${t + 1}">${esc(B.letters[i])}</span><h3>تختارون حرف «${esc(B.letters[i])}»؟</h3><div class="pair"><button class="btn t${t + 1}" data-a="pickYes">⟦check⟧ تأكيد</button><button class="btn line" data-a="pickNo">رجوع</button></div></div></div>`;
 }
@@ -1544,7 +1553,7 @@ function startRemote(mode, p, asTV) { const c = newCode(); ls.set("abjad:pending
 // ── الأحداث ──────────────────────────────────────────────────────────────
 document.addEventListener("click", (e) => {
   const cellEl = e.target.closest("[data-cell]");
-  if (cellEl && role === "bell" && V?.mode === "grid" && !e.target.closest(".modal")) { const i = +cellEl.dataset.cell; if (canPick(V, bellTeam) && !V.owner[i]) { ui.pickCell = i; render(); } return; }
+  if (cellEl && role === "bell" && V?.mode === "grid" && !e.target.closest(".modal")) { const i = +cellEl.dataset.cell; if (canPick(V, bellTeam, me) && !V.owner[i]) { ui.pickCell = i; render(); } return; }
   if (cellEl && (role === "local" || role === "host") && S?.mode === "grid" && !e.target.closest(".modal")) {
     const i = +cellEl.dataset.cell;
     if (S.auto) { if (!S.cur && !S.autoNext && !S.win && S.started !== false && !S.owner[i] && !ansActive(S)) { S.autoNext = { cell: i, at: Date.now() + 2500 }; commit(); } return; }
@@ -1750,6 +1759,7 @@ addEventListener("hashchange", () => {
   if (role === "tv" && !V) { const c = ls.get(HKEY); if (c?.v === 2) V = c; }
 }
 if (role === "host" && location.hash === "#link") { ui.link = true; history.replaceState(null, "", location.pathname + location.search); }
+if (role === "bell") addEventListener("pagehide", () => { try { pub("a", { t: "bye", role, id: me, team: bellTeam }); } catch { /* */ } });
 if (isTV) { const wl = () => { try { navigator.wakeLock?.request("screen").catch(() => {}); } catch { /* */ } }; wl(); document.addEventListener("visibilitychange", () => !document.hidden && wl()); }
 render();
 connect();
