@@ -1,8 +1,8 @@
 /* أبجد — نفس الهوية: الأزرق الملكي + الليموني + خط المراعي. ألوان الفرق متغيّرة (--c1 --c2) */
 @font-face{font-family:Book;src:url(fonts/almarai-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Book;src:url(fonts/almarai-800.woff2) format("woff2");font-weight:700 1000;font-display:swap}
-:root{--d1:#142c8f;--d2:#7f9a1f;--blue:#1F3FC4;--lime:#B6D43A;--ink:#10215e;--paper:#faf9f6;--line:#dfe4f6;--muted:#505977;--red:#ac1835;
-  --c1:#1F3FC4;--c2:#B6D43A;--t1:#fff;--t2:#10215e;--k1:#1F3FC4;--k2:#B6D43A;color-scheme:only light}
+:root{--d1:#142c8f;--d2:#7f9a1f;--blue:#1F3FC4;--lime:#B6D43A;--ink:#15171c;--paper:#faf9f6;--line:#dfe4f6;--muted:#505977;--red:#ac1835;
+  --c1:#1F3FC4;--c2:#B6D43A;--t1:#fff;--t2:#111111;--k1:#1F3FC4;--k2:#B6D43A;color-scheme:only light}
 *,*:before,*:after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-behavior:smooth}
 body{margin:0;font-family:Book,Arial,sans-serif;color:var(--ink);background:white;line-height:1.6}
@@ -583,3 +583,29 @@ button.bellx:active .disc{transform:scale(.92)}
 .bellpage .checkform{margin-top:6px}
 
 @media(max-width:700px){.flash{top:72px;font-size:15px;padding:10px 14px}}
+
+/* ── سجل وأجوبة الأجراس ── */
+button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
+.ansbox em,.flash em,.myans em,.logit em{font-style:normal;font-weight:900;display:inline-flex;gap:4px;align-items:center;justify-content:center}
+.ansbox.good em,.myans.good em,.logit.good em,.flash.good em{color:#1f7a35}.ansbox.bad em,.myans.bad em,.logit.bad em,.flash.bad em{color:#c0262d}
+.ansbox span{color:var(--ink)}
+.flash{flex-direction:column;gap:2px}.flash span{font-size:1.15em}
+.tophead{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:14px;align-items:center;width:100%;max-width:1100px}
+.tophead .ansbox{min-height:70px;align-content:center}.tophead .hl{display:grid;justify-items:center;gap:2px}
+.loglist{display:grid;gap:8px;max-height:60vh;overflow:auto;text-align:right}
+.logit{border:1.5px solid var(--line);border-inline-start:6px solid var(--c1);padding:8px 12px;display:grid;gap:2px;background:white}
+.logit.t2{border-inline-start-color:var(--c2)}
+.logit b{font-size:14px;color:var(--muted)}.logit span{font-size:18px;font-weight:800;color:var(--ink)}
+.seg.mini{display:flex;gap:6px;justify-content:center}.seg.mini button{border:1.5px solid var(--line);background:white;padding:6px 14px;font:inherit;font-weight:800;cursor:pointer}.seg.mini button.on{border-color:var(--blue);color:var(--blue);background:#eef1ff}
+.myans{border:1.5px solid var(--line);padding:8px 12px;display:grid;gap:2px;text-align:center;background:white}
+.myans b{font-size:13px;color:var(--muted)}.myans span{font-size:18px;font-weight:800}
+.myans.good{background:#eefbe9;border-color:#2e9d4a}.myans.bad{background:#fff1f1;border-color:#e6a3a3}
+.checkform.locked input{background:#f0f1f5;color:#9aa0b3;cursor:not-allowed}.checkform.locked .btn{opacity:.45;filter:grayscale(.6);cursor:not-allowed}
+.meName{margin:-4px 0 4px;font-weight:800;color:var(--muted);display:flex;gap:6px;align-items:center;justify-content:center}
+.sndgate{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:70;background:var(--blue);color:white;border:0;padding:12px 22px;font:inherit;font-weight:800;font-size:17px;display:flex;gap:8px;align-items:center;box-shadow:0 10px 30px #0b1f7a44;cursor:pointer;animation:rise .3s}
+.qtext{color:#111}
+@media (max-width:950px){.tophead{grid-template-columns:1fr 1fr}.tophead .hl{grid-column:1/3;grid-row:1}}
+
+.phoneBell.off{filter:grayscale(.85);opacity:.5!important;box-shadow:none!important}
+.flash{top:42%;font-size:clamp(18px,2vw,32px);padding:16px 28px}
+.logit em{justify-content:flex-start}
