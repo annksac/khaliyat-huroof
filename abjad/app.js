@@ -474,6 +474,7 @@ function netUI() {
 
 // ── أجزاء الواجهة ────────────────────────────────────────────────────────
 const NAV = (title, tools = "") => `<header><nav class="wrap"><a class="logo" href="${base}">أبجد<span>✦</span></a>${title ? `<div class="navtitle">${title}</div>` : ""}<div class="tools">${tools}</div></nav></header>`;
+const FRAMEBTN = `<button data-a="frameSwap" title="تغيير شكل الإطار">⟦hex⟧</button>`;
 const TOOLS = (extra = "") => `${role === "tv" ? `<button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button>` : ""}${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
 const FEED = `mailto:${MAIL}?subject=${encodeURIComponent("شاركنا رأيك — أبجد")}`;
 const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">⟦book⟧ بنك الأسئلة</a> · <a href="${FEED}">⟦msg⟧ شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">⟦mail⟧ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ⟦ext⟧</a></div></footer>`;
@@ -487,8 +488,10 @@ function hexPts(cx, cy, r) { const p = []; for (let k = 0; k < 6; k++) { const a
 // ── رسم اللوحة: شكلين للإطار — «مستقيم» (box) أو «متصل بالخلايا» (zig) يمشي مع حواف السداسيات
 const HR = 50, HW = Math.sqrt(3) * HR;
 const cellXY = (i, N) => { const row = Math.floor(i / N), col = i % N; return [HW / 2 + col * HW + (row % 2 ? HW / 2 : 0), HR + row * 1.5 * HR]; };
+// شكل الإطار الفعلي: شاشة العرض تقدر تبدّله محليًا، ويلغى التبديل لو غيّره المدير من الإعدادات
+const frameOf = (B) => { if (role === "tv") { const o = ls.get("abjad:tvframe"); if (o && o.base === (B.frame || "box")) return o.f; } return B.frame === "zig" ? "zig" : "box"; };
 function boardGeom(B) {
-  const N = B.size, zig = B.frame === "zig";
+  const N = B.size, zig = frameOf(B) === "zig";
   const band = 26, pad = 8, off = band + pad, bw = N * HW + HW / 2, bh = 2 * HR + (N - 1) * 1.5 * HR;
   const base = { zig, off, offY: off, band, VW: bw + 2 * off, VH: bh + 2 * off };
   if (!zig) return base;
@@ -532,10 +535,13 @@ function boardSVG(B, tap) {
     const TL = [0, 0], TR = [VW, 0], BL = [0, VH], BR = [VW, VH], Ls = g.L[0], Le = g.L[g.L.length - 1], Rs = g.R[0], Re = g.R[g.R.length - 1];
     s += `<polygon class="band1" points="${P([TL, TR, Rs, ...g.top.slice().reverse(), Ls])}"/><polygon class="band1" points="${P([BL, Le, ...g.bot, Re, BR])}"/>`;
     s += `<polygon class="band2" points="${P([TL, ...g.L, BL])}"/><polygon class="band2" points="${P([TR, ...g.R, BR])}"/>`;
+    // حد نحيف أغمق من جهة السداسيات فقط
+    s += `<polyline class="edge1" points="${P(g.top)}"/><polyline class="edge1" points="${P(g.bot)}"/><polyline class="edge2" points="${P(g.L)}"/><polyline class="edge2" points="${P(g.R)}"/>`;
   } else {
     const b = g.band;
     s += `<polygon class="band1" points="0,0 ${VW},0 ${VW - b},${b} ${b},${b}"/><polygon class="band1" points="0,${VH} ${VW},${VH} ${VW - b},${VH - b} ${b},${VH - b}"/>`;
     s += `<polygon class="band2" points="0,0 ${b},${b} ${b},${VH - b} 0,${VH}"/><polygon class="band2" points="${VW},0 ${VW - b},${b} ${VW - b},${VH - b} ${VW},${VH}"/>`;
+    s += `<polyline class="edge1" points="${b},${b} ${VW - b},${b}"/><polyline class="edge1" points="${b},${VH - b} ${VW - b},${VH - b}"/><polyline class="edge2" points="${b},${b} ${b},${VH - b}"/><polyline class="edge2" points="${VW - b},${b} ${VW - b},${VH - b}"/>`;
   }
   for (let i = 0; i < N * N; i++) {
     let [cx, cy] = cellXY(i, N); cx += g.off; cy += g.offY;
@@ -545,7 +551,7 @@ function boardSVG(B, tap) {
   return `${s}</svg>`;
 }
 const ratio = (B) => { const g = boardGeom(B); return (g.VW / g.VH).toFixed(3); };
-const frame = (B, tap) => `<div class="frame${B.frame === "zig" ? " zig" : ""}" style="--ar:${ratio(B)}">${boardSVG(B, tap)}</div>`;
+const frame = (B, tap) => `<div class="frame${frameOf(B) === "zig" ? " zig" : ""}" style="--ar:${ratio(B)}">${boardSVG(B, tap)}</div>`;
 function teamCard(B, t, tap) {
   const attrs = tap ? ` data-a="turn" data-t="${t}"` : "", tag = tap ? "button" : "div";
   const cells = B.owner.filter((o) => o === t + 1).length;
@@ -697,7 +703,7 @@ function pageGridLocal() {
   if (!S || S.mode !== "grid") { location.hash = "#setup"; return ""; }
   const B = S;
   const modal = B.cur ? `<div class="modal"><div class="qbox">${gridQuestionBox(B, "local")}</div></div>` : "";
-  return `<div class="game">${NAV(TITLES.grid, TOOLS(`<button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
+  return `<div class="game">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
     <div class="arena">${headline(B)}
       <div class="field">${teamCard(B, 0, true)}${frame(B, !B.win)}${teamCard(B, 1, true)}</div>
       <div class="center">${B.win ? `<button class="btn green" data-a="round">تحدٍّ جديد ⟦arrow⟧</button>` : ""}<button class="linkbtn" data-a="undo">⟦undo⟧ تراجع عن آخر حكم</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><a class="linkbtn" href="#setup">⟦redo⟧ لعبة جديدة</a></div>
@@ -789,7 +795,7 @@ function pageGridTV() {
       <div data-timeup></div>${c.check ? `<div class="checkres ${c.check.ok ? "good" : "bad"}">${c.check.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"} <span>«${esc(c.check.text)}»</span></div>` : ""}${c.rev ? solTag(c.qi) : ""}${ringCircle(B, true)}
     </div></div>`;
   }
-  return `<div class="game tvgame">${NAV(TITLES.grid, TOOLS(`<button data-a="qrToggle" title="إظهار/إخفاء الباركودات">⟦qr⟧</button>`))}
+  return `<div class="game tvgame">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="qrToggle" title="إظهار/إخفاء الباركودات">⟦qr⟧</button>`))}
     <div class="tvg${ui.hideQR && !waiting ? " noqr" : ""}">
       ${qrSide(B, waiting)}
       <div class="mid">${waiting ? `<h2>بانتظار مدير اللعبة</h2><small>امسح باركود «مدير اللعبة» بجوالك أو اضغط عليه · الرمز <b dir="ltr">${room}</b></small>` : headline(B)}${frame(B, false)}</div>
@@ -1143,6 +1149,13 @@ document.addEventListener("click", (e) => {
     case "home": go(base); return;
     case "mute": muted = !muted; ls.set("abjad:mute", muted ? 1 : 0); render(); return;
     case "full": fullscreen(); return;
+    case "frameSwap": {
+      const B = role === "tv" ? V : S; if (!B || B.mode !== "grid") return;
+      const nf = frameOf(B) === "zig" ? "box" : "zig", name = nf === "zig" ? "الإطار المتصل بالخلايا" : "الإطار المستقيم";
+      if (role === "tv") { ls.set("abjad:tvframe", { f: nf, base: B.frame || "box" }); render(); }
+      else { G.settings(S, { frame: nf }); commit(); }
+      toast(name); return;
+    }
     case "qrToggle": ui.hideQR = !ui.hideQR; ls.set("abjad:hideqr", ui.hideQR ? 1 : 0); render(); return;
     case "howModal": e.preventDefault(); ui.how = true; render(); return;
     case "howClose": ui.how = false; render(); return;
