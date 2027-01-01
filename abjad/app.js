@@ -144,13 +144,22 @@ function pickMany(n, cats) {
 }
 // مقارنة الجواب المكتوب بالجواب الصحيح (يتسامح مع الهمزات والتاء المربوطة و«ال» وحرف غلط)
 const HON = /(عليه|عليها|عليهم) السلام|صلي الله عليه وسلم|رضي الله (عنه|عنها|عنهم)|رحمه الله|تعالي|\(.*?\)/g;
-function clean(s) { return norm(s).replace(HON, " ").replace(/[^\u0621-\u064Aa-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w)).join(" "); }
+function clean(s) { return norm(s).replace(/\bابن\b/g, "بن").replace(HON, " ").replace(/[^\u0621-\u064Aa-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w)).join(" "); }
 function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
+// يتسامح مع الهمزات والتاء المربوطة والألف المقصورة و«ال» والمسافات، ويقبل غلطة أو غلطتين حسب طول الكلمة
+const tolFor = (n) => (n <= 3 ? 0 : n <= 6 ? 1 : n <= 10 ? 2 : 3);
+const near = (a, b) => a === b || lev(a, b) <= tolFor(Math.max(a.length, b.length));
 function matches(text, qi) {
   const t = clean(text); if (!t) return false;
-  const q = Q[qi];
-  const parts = [q[2], ...(q[6] || []), ...q[2].split(/[–\-/\n،,]| أو /)].map(clean).filter(Boolean);
-  return parts.some((p) => { const tol = p.length >= 9 ? 2 : p.length >= 5 ? 1 : 0; return p === t || lev(p, t) <= tol || (t.length >= 3 && p.split(" ")[0] === t && p.split(" ").length <= 3); });
+  const q = Q[qi], tn = t.replace(/ /g, ""), tw = t.split(" ");
+  const parts = [q[2], ...(q[6] || []), ...q[2].split(/[–\-/\n،,:]| أو /)].map(clean).filter((p) => p && p.length > 1);
+  return parts.some((p) => {
+    const pn = p.replace(/ /g, ""), pw = p.split(" ");
+    if (near(pn, tn)) return true; // نفس الجواب بمسافات مختلفة أو غلطة إملائية
+    const main = pw.filter((w) => w.length > 2 && !["بن", "ابن", "ابو", "ام", "من", "في", "علي"].includes(w));
+    if (main.length && main.join("").length >= 4 && tw.length <= pw.length + 1 && main.every((w) => tw.some((x) => near(w, x)))) return true; // كل كلمات الجواب موجودة (ولو زاد كلمة مثل «سورة»)
+    return tn.length >= 3 && pw.length <= 3 && near(pw[0], tn); // اسم أول قبل لقب أو وصف قصير
+  });
 }
 
 // ── الوقت ───────────────────────────────────────────────────────────────
@@ -181,8 +190,8 @@ function makeLetters(n) { const k = n * n; if (k <= LETTERS.length) return shuff
 function create(mode, p) {
   ls.set(`abjad:prefs:${mode}`, p);
   const b0 = { v: 2, mode, id: rid(), rev: 0, host: null };
-  if (mode === "grid") return { ...b0, size: p.size, names: p.names, colors: p.colors || DEFC, timer: p.timer, cats: p.cats, bells: p.bells, show: p.show || defShow(), letters: makeLetters(p.size), owner: Array(p.size * p.size).fill(0), turn: p.first, cur: null, win: null, score: [0, 0], rounds: [0, 0], round: 1, hist: [] };
-  if (mode === "room") return { ...b0, teams: p.teams, seconds: p.seconds, total: p.total, cats: p.cats, show: p.show || defShow(), players: [], phase: "lobby", index: -1, qs: [], t0: 0, dur: p.seconds, frozen: null, buzz: null, blocked: [], jr: false, last: null };
+  if (mode === "grid") return { ...b0, size: p.size, names: p.names, colors: p.colors || DEFC, timer: p.timer, cats: p.cats, bells: p.bells, hostPlays: !!p.hostPlays, show: p.show || defShow(), letters: makeLetters(p.size), owner: Array(p.size * p.size).fill(0), turn: p.first, cur: null, win: null, score: [0, 0], rounds: [0, 0], round: 1, hist: [] };
+  if (mode === "room") return { ...b0, teams: p.teams, seconds: p.seconds, total: p.total, cats: p.cats, show: p.show || defShow(), hostPlays: !!p.hostPlays, players: [], phase: "lobby", index: -1, qs: [], t0: 0, dur: p.seconds, frozen: null, buzz: null, blocked: [], jr: false, last: null };
   return { ...b0, level: p.level, self: p.self, seconds: p.seconds, dur: p.seconds, total: p.total, qs: pickMany(p.total, [0, 1, 2, 3, 4]), index: 0, phase: "ask", t0: Date.now(), frozen: null, score: 0, streak: 0, results: [], typed: "" };
 }
 function save() { if (S) ls.set(HKEY, S); }
@@ -219,7 +228,7 @@ function snap(X) { X.hist.push({ owner: [...X.owner], turn: X.turn, win: X.win, 
 function poolFor(X, cell) { const p = BY[X.letters[cell]].filter((k) => X.cats.includes(Q[k][3])); return p.length ? p : BY[X.letters[cell]]; }
 const G = {
   open(X, i) { if (X.win || X.owner[i] || X.cur) return; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.timer, frozen: null, by: X.turn, ring: null, tried: [] }; },
-  other(X) { const c = X.cur; if (!c) return; c.qi = pickFrom(poolFor(X, c.cell), c.qi); Object.assign(c, { rev: false, t0: Date.now(), frozen: null, ring: null, tried: [] }); },
+  other(X) { const c = X.cur; if (!c) return; c.qi = pickFrom(poolFor(X, c.cell), c.qi); Object.assign(c, { rev: false, t0: Date.now(), frozen: null, ring: null, tried: [], check: null }); },
   reveal(X) { const c = X.cur; if (!c) return; c.rev = !c.rev; if (c.rev && c.frozen == null) c.frozen = remain(c); },
   retime(X) { const c = X.cur; if (!c) return; if (c.ring) { if (c.ring.dur) c.ring.t0 = Date.now(); } else { c.t0 = Date.now(); c.frozen = null; } },
   close(X) { X.cur = null; },
@@ -235,13 +244,13 @@ const G = {
     const c = X.cur;
     if (!X.bells || !c || c.ring || c.rev || c.tried.includes(team) || remain(c) <= 0) return false;
     c.frozen = remain(c);
-    c.ring = { team, name: String(name || "").slice(0, 24), at, t0: Date.now(), dur: X.timer, pass: false };
+    c.ring = { team, name: String(name || "").slice(0, 24), at, t0: Date.now(), dur: X.timer, pass: false }; c.check = null;
     return true;
   },
   // ما جاوب أو جاوب غلط: الفرصة للفريق الثاني بوقت مفتوح، وإذا ما بقى أحد ينكشف الجواب
   pass(X) {
     const c = X.cur; if (!c || !c.ring) return;
-    c.tried.push(c.ring.team);
+    c.tried.push(c.ring.team); c.check = null;
     const o = 1 - c.ring.team;
     if (!c.tried.includes(o)) c.ring = { team: o, name: "", at: 0, t0: Date.now(), dur: 0, pass: true };
     else { c.ring = null; c.rev = true; }
@@ -270,7 +279,7 @@ const R = {
     if (X.index + 1 >= X.total) { X.phase = "done"; fanfare(); return; }
     X.index++;
     if (X.qs[X.index] == null) X.qs[X.index] = pickMany(1, X.cats)[0];
-    Object.assign(X, { phase: "ask", t0: Date.now(), dur: X.seconds, frozen: null, buzz: null, blocked: [], jr: false, last: null });
+    Object.assign(X, { phase: "ask", t0: Date.now(), dur: X.seconds, frozen: null, buzz: null, blocked: [], jr: false, last: null, typed: null });
   },
   buzz(X, id, at) {
     if (X.phase !== "ask" || X.buzz || X.blocked.includes(id) || remain(X) <= 0 || !X.players.some((p) => p.id === id)) return false;
@@ -415,6 +424,12 @@ function onAction(m) {
     return;
   }
   if (m.t === "join" && S.mode === "room") { R.join(S, m.id, m.name, m.team); commit(); }
+  if (m.t === "answer" && S.mode === "room" && S.hostPlays && S.phase === "judge" && S.buzz === m.id) { // اللاعب كتب جوابه من جواله
+    const ok = matches(m.text, S.qs[S.index]), nm = S.players.find((x) => x.id === m.id)?.name || "لاعب";
+    S.typed = { id: m.id, text: String(m.text).slice(0, 120), ok }; R.judge(S, ok);
+    toast(`${nm}: «${m.text}» ${ok ? "صح" : "خطأ"}`); if (ok) beep(880); else beep(300);
+    commit();
+  }
 }
 function settleRings() {
   pendTimer = null;
@@ -545,6 +560,8 @@ function gridForm(p, inGame) {
     <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "أقل · ٢٥ خلية"], [7, "٧ × ٧", "أكثر · ٤٩ خلية"]], p.size)}</div>
     <div class="pair"><label>وقت السؤال${timerSel("timer", p.timer)}</label><label>يبدأ اللعب<select name="first"><option value="0"${p.first === 0 ? " selected" : ""}>الفريق الأول</option><option value="1"${p.first === 1 ? " selected" : ""}>الفريق الثاني</option></select></label></div>
     <label class="check"><input type="checkbox" name="bells"${p.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
+    <label class="check"><input type="checkbox" name="hostPlays"${p.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين</label>
+    <small class="note" style="margin-top:-12px">ما يظهر للمدير الجواب أبد؛ يكتب جواب اللاعب والموقع يقول صح ولا خطأ (يتسامح مع الهمزات والأخطاء البسيطة).</small>
     <small class="note" style="margin-top:-12px">أول فريق يضغط الجرس ياخذ وقت إجابة بنفس وقت السؤال، وإذا ما جاوب صح تنتقل الفرصة للفريق الثاني بوقت مفتوح. على شاشة واحدة الجرس على الشاشة، ومع شاشة العرض كل فريق يمسح باركود جرسه (يقدر أكثر من شخص).</small>
     ${showChips(p.show || defShow())}
     ${catChips(p.cats)}
@@ -554,7 +571,7 @@ function gridForm(p, inGame) {
 function readGrid(f) {
   const cats = f.getAll("cat").map(Number);
   const col = (n) => (ui.custom?.[n] ? f.get(n + "_x") : f.get(n)) || f.get(n + "_x");
-  return { size: +f.get("size"), timer: +f.get("timer"), cats: cats.length ? cats : [0, 1, 2, 3, 4], first: +f.get("first"), names: [String(f.get("a")).trim() || "الأول", String(f.get("b")).trim() || "الثاني"], colors: [col("c1") || DEFC[0], col("c2") || DEFC[1]], bells: f.has("bells"), show: readShow(f) };
+  return { size: +f.get("size"), timer: +f.get("timer"), cats: cats.length ? cats : [0, 1, 2, 3, 4], first: +f.get("first"), names: [String(f.get("a")).trim() || "الأول", String(f.get("b")).trim() || "الثاني"], colors: [col("c1") || DEFC[0], col("c2") || DEFC[1]], bells: f.has("bells"), hostPlays: f.has("hostPlays"), show: readShow(f) };
 }
 function pageGridSetup() {
   applyColors(prefs("grid").colors);
@@ -572,17 +589,26 @@ function pageScreens() {
 }
 
 // ── تحدي الحروف: شاشة واحدة ───────────────────────────────────────────────
+// مكان الجواب: المدير يشوفه، أو لو المدير يلعب يكتب جواب اللاعب والموقع يصححه
+function answerArea(B, who) {
+  const c = B.cur;
+  if (B.hostPlays) {
+    const ch = c.check;
+    return `<form id="gcheck" class="answer checkform"><input name="text" placeholder="اكتب جواب اللاعب" aria-label="جواب اللاعب" autocomplete="off" maxlength="200" required><button class="btn">⟦check⟧ تحقّق</button></form>${ch ? `<div class="checkres ${ch.ok ? "good" : "bad"}">${ch.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"} <span>«${esc(ch.text)}»</span></div>` : `<small class="note">الجواب مخفي عنك لأنك تلعب معهم — الموقع يصحح ويتسامح مع الهمزات والأخطاء البسيطة.</small>`}`;
+  }
+  return who === "host" ? solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس") : "";
+}
 function gridQuestionBox(B, who) { // who: local | host
   const c = B.cur, qtext = who === "host" && !B.show.ctl ? `<p class="note">نص السؤال مخفي على جوالك حسب الإعدادات</p>` : `<div class="qtext">${esc(Q[c.qi][1])}</div>`;
   let mid = "";
   if (c.rev) mid = `${solTag(c.qi)}<p>من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div>`;
-  else if (B.bells && c.ring) mid = `${who === "host" ? solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس") : ""}${ringCircle(B)}${ringControls(B)}`;
+  else if (B.bells && c.ring) mid = `${answerArea(B, who)}${ringCircle(B)}${ringControls(B)}`;
   else if (B.bells) {
-    mid = `${who === "host" ? solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس") : ""}${ringCircle(B)}`;
+    mid = `${answerArea(B, who)}${ringCircle(B)}`;
     if (who === "local") mid += `<div class="pair">${[0, 1].map((t) => `<button class="btn ring t${t + 1}" data-a="ringLocal" data-t="${t}"${c.tried.includes(t) ? " disabled" : ""}>${BELL_SVG} ${esc(B.names[t])}</button>`).join("")}</div>`;
     mid += `<p class="note" style="margin:0">أو احكم بيدك:</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="nobody">⟦eye⟧ ما أحد — اكشف الجواب</button></div>`;
   } else {
-    mid = who === "host" ? `${solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس")}<p class="note" style="margin:0">من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div><button class="btn line sm" data-a="reveal">⟦eye⟧ اكشف الجواب للجميع</button>` : `<button class="btn wide" data-a="reveal">⟦eye⟧ كشف الإجابة</button>`;
+    mid = who === "host" || B.hostPlays ? `${answerArea(B, who)}<p class="note" style="margin:0">من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div><button class="btn line sm" data-a="reveal">⟦eye⟧ اكشف الجواب للجميع</button>` : `<button class="btn wide" data-a="reveal">⟦eye⟧ كشف الإجابة</button>`;
   }
   return `${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}${qtext}<div data-timeup></div>${mid}
     <div class="row"><button class="linkbtn" data-a="other">⟦redo⟧ سؤال ثاني لنفس الحرف</button>${gTimer(c) ? `<button class="linkbtn" data-a="retime">⟦timer⟧ أعد الوقت</button>` : ""}${c.rev && who === "host" ? `<button class="linkbtn" data-a="reveal">⟦eyeoff⟧ أخفِ الجواب</button>` : ""}<button class="linkbtn" data-a="close">إغلاق بدون حكم</button>${flagBtn(c.qi)}</div>`;
@@ -616,12 +642,13 @@ function panels() {
       <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "٢٥ خلية"], [7, "٧ × ٧", "٤٩ خلية"]], S.size)}<small class="note">تغيير الحجم يبدأ جولة جديدة بلوحة جديدة.</small></div>
       <label>وقت السؤال${timerSel("timer", S.timer)}</label>
       <label class="check"><input type="checkbox" name="bells"${S.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
+      <label class="check"><input type="checkbox" name="hostPlays"${S.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين (ما يشوف الجواب، يكتبه ويتصحح)</label>
       ${role === "host" ? showChips(S.show) : ""}
       ${catChips(S.cats)}
       ${role === "host" ? `<div class="fld"><b>⟦crown⟧ مدير اللعبة</b><p class="note" style="margin:0">تبي شخص ثاني يصير المدير؟ يمسح الباركود أو يكتب الرمز <b dir="ltr">${room}</b> في الصفحة الرئيسية ← «ادخل كمدير اللعبة». آخر جهاز يدخل هو اللي يتحكم.</p><div class="row">${qrLink(link.host(room, "grid"), "مدير اللعبة")}<button type="button" class="linkbtn" data-a="copy" data-u="${esc(link.host(room, "grid"))}">⟦copy⟧ نسخ رابط المدير</button></div></div>` : ""}
       <div class="pair"><button class="btn sm">حفظ</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
   }
-  if (ui.panel === "rset" && S.mode === "room") return `<div class="panel"><form id="rset" class="form">${showChips(S.show, "جوالات اللاعبين")}<div class="pair"><button class="btn sm">حفظ</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
+  if (ui.panel === "rset" && S.mode === "room") return `<div class="panel"><form id="rset" class="form"><label class="check"><input name="hostPlays" type="checkbox"${S.hostPlays ? " checked" : ""}> ⟦users⟧ المضيف يلعب معكم (ما يشوف الجواب)</label>${showChips(S.show, "جوالات اللاعبين")}<div class="pair"><button class="btn sm">حفظ</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
   return "";
 }
 function cellMenu() {
@@ -677,7 +704,7 @@ function pageGridTV() {
     modal = `<div class="modal tvq"><div class="qbox">
       ${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}
       ${B.show.tv ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : `<div class="qtext muted">سؤال حرف «${esc(B.letters[c.cell])}» — يقرأه مدير اللعبة</div>`}
-      <div data-timeup></div>${c.rev ? solTag(c.qi) : ""}${ringCircle(B, true)}
+      <div data-timeup></div>${c.check ? `<div class="checkres ${c.check.ok ? "good" : "bad"}">${c.check.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"} <span>«${esc(c.check.text)}»</span></div>` : ""}${c.rev ? solTag(c.qi) : ""}${ringCircle(B, true)}
     </div></div>`;
   }
   return `<div class="game tvgame">${NAV(TITLES.grid, TOOLS(`<button data-a="qrToggle" title="إظهار/إخفاء الباركودات">⟦qr⟧</button>`))}
@@ -720,6 +747,8 @@ function pageRoomSetup() {
   return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><span class="art">⟦users⟧</span><h2>${TITLES.room}</h2><p class="sub">${DESCS.room}</p>
     <form id="roomSetup" class="form">
       <label class="check"><input name="teams" type="checkbox"${p.teams ? " checked" : ""}> اللعب بفريقين</label>
+      <label class="check"><input name="hostPlays" type="checkbox"${p.hostPlays ? " checked" : ""}> ⟦users⟧ المضيف يلعب معكم</label>
+      <small class="note" style="margin-top:-12px">ما يظهر للمضيف الجواب؛ اللي يضغط الجرس يكتب جوابه بجواله والموقع يصححه تلقائيًا.</small>
       <div class="pair"><label>وقت السؤال${timerSel("seconds", p.seconds, [10, 15, 20, 30, 45, 60, 90])}</label><label>عدد الأسئلة<select name="total">${[5, 10, 15, 20].map((v) => `<option value="${v}"${+p.total === v ? " selected" : ""}>${ar(v)}</option>`).join("")}</select></label></div>
       ${showChips(p.show || defShow(), "جوالات اللاعبين")}
       ${catChips(p.cats)}
@@ -759,6 +788,7 @@ function roomQ(X, who) {
     <div class="letterhead"><strong>${q[0]}</strong><span>${CATS[q[3]]}</span></div>
     ${showText || X.phase === "shown" ? `<h3 class="prompt">${esc(q[1])}</h3>` : `<p class="note">${who === "host" ? "نص السؤال مخفي على جوالك حسب الإعدادات" : "اسمع السؤال من المضيف"}</p>`}`;
 }
+const TYPED = (X) => (X.typed ? `<div class="checkres ${X.typed.ok ? "good" : "bad"}">${X.typed.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"} <span>${pName(X, X.typed.id)}: «${esc(X.typed.text)}»</span></div>` : "");
 function pageRoomHost() {
   const X = S, tvOk = Date.now() - tvSeen < 20000;
   let body;
@@ -769,8 +799,9 @@ function pageRoomHost() {
   } else if (X.phase !== "done") {
     const qi = X.qs[X.index];
     body = roomQ(X, "host");
-    if (X.phase === "ask") body += `<div data-timeup></div><button class="btn" data-a="rreveal">⟦eye⟧ كشف الإجابة</button><button class="linkbtn" data-a="rnext">تخطَّ السؤال ⟦arrow⟧</button>`;
-    if (X.phase === "judge") body += `<div class="alertbar t1">${BELL_SVG}<span><b>${pName(X, X.buzz)}</b> سبق بالجرس</span></div>${X.jr ? solTag(qi) : `<button class="btn" data-a="rjr">⟦eye⟧ كشف الإجابة للحكم</button>`}<div class="pair"><button class="btn green" data-a="rjudge" data-ok="1">⟦check⟧ صحيحة</button><button class="btn" data-a="rjudge" data-ok="0">⟦x⟧ خاطئة</button></div>`;
+    if (X.phase === "ask") body += `<div data-timeup></div><button class="btn${X.hostPlays ? " line" : ""}" data-a="rreveal">⟦eye⟧ كشف الإجابة${X.hostPlays ? " للجميع" : ""}</button><button class="linkbtn" data-a="rnext">تخطَّ السؤال ⟦arrow⟧</button>`;
+    if (X.phase === "ask") body += TYPED(X);
+    if (X.phase === "judge") body += `<div class="alertbar t1">${BELL_SVG}<span><b>${pName(X, X.buzz)}</b> سبق بالجرس</span></div>${X.hostPlays ? `<p class="note">ينتظر ${pName(X, X.buzz)} يكتب جوابه من جواله، والموقع يصححه تلقائيًا. أو احكم بيدك:</p>` : X.jr ? solTag(qi) : `<button class="btn" data-a="rjr">⟦eye⟧ كشف الإجابة للحكم</button>`}<div class="pair"><button class="btn green" data-a="rjudge" data-ok="1">⟦check⟧ صحيحة</button><button class="btn" data-a="rjudge" data-ok="0">⟦x⟧ خاطئة</button></div>`;
     if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}<button class="btn" data-a="rnext">${X.index + 1 === X.total ? "النتيجة النهائية" : "السؤال التالي"} ⟦arrow⟧</button>`;
     body += flagBtn(qi);
   } else body = `<div class="win">⟦trophy⟧ نتيجة التحدي</div><button class="btn" data-a="newRoom">مجلس جديد</button>`;
@@ -785,7 +816,7 @@ function pageRoomTV() {
   if (X.phase === "lobby") body = `<h2>بانتظار اللاعبين</h2><div class="tvjoin">${qrLink(link.player(), "انضمام")}<div><p>امسح الرمز بجوالك أو افتح أبجد واختر «انضم لمجلس»</p><span class="bigcode">${room}</span></div></div><div class="plist">${X.players.map((p) => `<span class="${X.teams ? "ink" + (p.team + 1) : ""}">${esc(p.name)}</span>`).join("")}</div>`;
   else if (X.phase !== "done") {
     const qi = X.qs[X.index];
-    body = roomQ(X, "tv") + `<div data-timeup></div>`;
+    body = roomQ(X, "tv") + `<div data-timeup></div>` + TYPED(X);
     if (X.phase === "judge") body += `<div class="ringc big on t1"><div class="disc">${BELL_SVG}</div><b>${pName(X, X.buzz)}</b><small>سبق بالجرس</small></div>`;
     if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}`;
   } else body = `<div class="win">⟦trophy⟧ نتيجة التحدي</div>`;
@@ -802,7 +833,8 @@ function pagePlayer() {
     const qi = X.qs[X.index];
     body += roomQ(X, "player");
     if (X.phase === "ask") { const bl = X.blocked.includes(me), left = remain(X) > 0, pressed = ui.rang === X.t0; body += `<button class="buzz" data-a="pbuzz"${!bl && left && !pressed ? "" : " disabled"}>${BELL_SVG}<span>${bl ? "انتظر الجولة التالية" : !left ? "انتهى الوقت" : pressed ? "ضغطت! ننتظر…" : "اضغط للإجابة"}</span></button>`; }
-    if (X.phase === "judge") body += `<h2 class="${X.buzz === me ? "ok" : ""}">${X.buzz === me ? "دورك، جاوب الآن" : pName(X, X.buzz) + " سبق بالجرس"}</h2>`;
+    body += TYPED(X);
+    if (X.phase === "judge") body += `<h2 class="${X.buzz === me ? "ok" : ""}">${X.buzz === me ? "دورك، جاوب الآن" : pName(X, X.buzz) + " سبق بالجرس"}</h2>${X.buzz === me && X.hostPlays ? (ui.sent === X.index + ":" + X.t0 ? `<p class="note">انرسل جوابك… ننتظر التصحيح</p>` : `<form id="panswer" class="answer"><input name="text" placeholder="اكتب جوابك" aria-label="جوابك" autocomplete="off" maxlength="200" required autofocus><button class="btn">⟦check⟧ أرسل</button></form>`) : ""}`;
     if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}`;
   } else body += `<div class="win">⟦trophy⟧ نتيجة التحدي</div>`;
   return `<div class="game">${NAV(TITLES.room, TOOLS())}<section class="wrap suite"><div class="panel session">${body}${scoresBox(X, false)}</div></section></div>`;
@@ -1084,7 +1116,7 @@ document.addEventListener("submit", (e) => {
     S = create("grid", p); commit(); location.hash = "#board";
   } else if (id === "roomSetup") {
     const cats = f.getAll("cat").map(Number);
-    startRemote("room", { teams: f.has("teams"), seconds: +f.get("seconds"), total: +f.get("total"), cats: cats.length ? cats : [0, 1, 2, 3, 4], show: readShow(f) }, false);
+    startRemote("room", { teams: f.has("teams"), seconds: +f.get("seconds"), total: +f.get("total"), cats: cats.length ? cats : [0, 1, 2, 3, 4], show: readShow(f), hostPlays: f.has("hostPlays") }, false);
   } else if (id === "speedSetup") {
     startRemote("speed", { level: +f.get("level"), self: f.has("self"), seconds: +f.get("seconds"), total: +f.get("total") }, false);
   } else if (id === "join" || id === "join2") {
@@ -1099,14 +1131,16 @@ document.addEventListener("submit", (e) => {
   } else if (id === "names") { G.names(S, String(f.get("a")).trim(), String(f.get("b")).trim()); ui.panel = null; commit(); toast("انحفظت"); }
   else if (id === "gset") {
     const cats = f.getAll("cat").map(Number), p = readGrid(f);
-    const o = { timer: +f.get("timer"), bells: f.has("bells"), cats: cats.length ? cats : S.cats, colors: p.colors };
+    const o = { timer: +f.get("timer"), bells: f.has("bells"), hostPlays: f.has("hostPlays"), cats: cats.length ? cats : S.cats, colors: p.colors };
     if (role === "host") o.show = readShow(f);
     const newSize = +f.get("size") || S.size;
     if (newSize !== S.size && S.owner.some(Boolean) && !S.win && !confirm("تغيير الحجم يمسح اللوحة الحالية ويبدأ جولة جديدة. تكمل؟")) return;
     G.settings(S, o); G.names(S, String(f.get("a") || "").trim(), String(f.get("b") || "").trim());
     if (newSize !== S.size) { S.size = newSize; S.owner = Array(newSize * newSize).fill(0); G.round(S); S.round--; const pp = prefs("grid"); pp.size = newSize; ls.set("abjad:prefs:grid", pp); }
     ui.panel = null; commit(); toast("انحفظت الإعدادات");
-  } else if (id === "rset") { S.show = readShow(f); const p = prefs("room"); p.show = S.show; ls.set("abjad:prefs:room", p); ui.panel = null; commit(); }
+  } else if (id === "rset") { S.show = readShow(f); S.hostPlays = f.has("hostPlays"); const p = prefs("room"); p.show = S.show; ls.set("abjad:prefs:room", p); ui.panel = null; commit(); }
+  else if (id === "gcheck") { if (!S?.cur) return; const text = String(f.get("text") || "").trim(); const ok = matches(text, S.cur.qi); S.cur.check = { text, ok }; if (ok) beep(880); else { beep(300); buzzMe([120]); } commit(); }
+  else if (id === "panswer") { pub("a", { t: "answer", id: me, text: String(f.get("text") || "").trim() }); ui.sent = V?.index + ":" + V?.t0; render(); }
   else if (id === "myname") { ls.set("abjad:myname", String(f.get("n")).trim()); toast("انحفظ اسمك"); }
   else if (id === "qanswer") { const X = role === "host" ? S : D; SP.answer(X, f.get("text")); if (X === D) { saveDaily(); render(); } else commit(); }
   else if (id === "report") {

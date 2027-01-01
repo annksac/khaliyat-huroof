@@ -387,6 +387,12 @@ details{border-radius:0}
 .panel h3{display:flex;align-items:center;justify-content:center;gap:8px;font-size:22px}
 .panel .qr{width:120px;border:1.5px solid var(--line)}
 @keyframes blink{to{opacity:.25}}
+.checkres{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;font-size:20px;font-weight:900;border-inline-start:5px solid}
+.checkres span{font-weight:700;color:var(--ink)}
+.checkres.good{background:#eaf7ec;color:#1f7a35;border-color:#2f9e44}
+.checkres.bad{background:#fff0f2;color:var(--red);border-color:var(--red);animation:shake .4s}
+.tv .checkres{font-size:clamp(24px,2.6vw,44px)}
+.checkform input{font-size:18px}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}
