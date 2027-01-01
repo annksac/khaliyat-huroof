@@ -133,12 +133,22 @@ const buzzMe = (p = [180, 80, 180]) => { try { navigator.vibrate?.(p); } catch {
 document.addEventListener("pointerdown", () => { try { AC ??= new AudioContext(); AC.resume?.(); } catch { /* */ } }, { once: true });
 
 // ── اختيار الأسئلة ──────────────────────────────────────────────────────
+// كل جهاز يمشي على الأسئلة بترتيب عشوائي خاص فيه (مو نفس الترتيب عند كل الناس):
+// ما يتكرر سؤال لين تخلص كل أسئلة الحرف، وبعدها تبدأ دورة جديدة عشوائية بدون ما يرجع آخر الأسئلة اللي طلعت
 const used = new Set(ls.get("abjad:used") || []);
+let recent = ls.get("abjad:recent") || [];
 function pickFrom(pool, not = -1) {
   let free = pool.filter((i) => !used.has(Q[i][5]) && i !== not);
-  if (!free.length) { pool.forEach((i) => used.delete(Q[i][5])); free = pool.filter((i) => i !== not); }
+  if (!free.length) { // خلصت أسئلة هذا الحرف → دورة جديدة
+    const ids = new Set(pool.map((i) => Q[i][5])), last = recent.filter((id) => ids.has(id)), rec = new Set(last.slice(-Math.floor(pool.length / 2))); // نص الأسئلة الأخيرة تنتظر شوي قبل ما ترجع
+    pool.forEach((i) => { if (!rec.has(Q[i][5])) used.delete(Q[i][5]); });
+    free = pool.filter((i) => i !== not && !used.has(Q[i][5]));
+    if (!free.length) free = pool.filter((i) => i !== not);
+  }
+  if (!free.length) free = pool;
   const qi = free[Math.floor(rnd() * free.length)];
   used.add(Q[qi][5]); ls.set("abjad:used", [...used]);
+  recent = [...recent.filter((id) => id !== Q[qi][5]), Q[qi][5]].slice(-1700); ls.set("abjad:recent", recent);
   return qi;
 }
 function pickMany(n, cats) {
@@ -701,9 +711,23 @@ function gridQuestionBox(B, who) { // who: local | host
   return `${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}${qtext}<div data-timeup></div>${mid}
     <div class="row"><button class="linkbtn" data-a="other">⟦redo⟧ سؤال ثاني لنفس الحرف</button>${gTimer(c) ? `<button class="linkbtn" data-a="retime">⟦timer⟧ أعد الوقت</button>` : ""}${c.rev && who === "host" ? `<button class="linkbtn" data-a="reveal">⟦eyeoff⟧ أخفِ الجواب</button>` : ""}<button class="linkbtn" data-a="close">إغلاق بدون حكم</button>${flagBtn(c.qi)}</div>`;
 }
+const WIDE_MQ = matchMedia("(min-width: 900px), (min-width: 700px) and (orientation: portrait)");
+WIDE_MQ.addEventListener?.("change", () => render());
+const wide = () => WIDE_MQ.matches;
+function idleSide(B) { // العمود الجانبي لما ما فيه سؤال مفتوح
+  if (B.win) return `<div class="qbox qside"><div class="win" style="font-size:28px">⟦trophy⟧ فاز فريق ${esc(B.names[B.win.team])}!</div><button class="btn green wide" data-a="round">تحدٍّ جديد ⟦arrow⟧</button></div>`;
+  const first = B.started === false;
+  return `<div class="qbox qside idle"><span class="art">⟦hex⟧<b>${first ? esc(B.letters[midCell(B.size)]) : "أ"}</b></span><h3>${first ? "البداية من الحرف اللي في الوسط" : B.bells ? "اختاروا حرفًا من اللوحة" : "دور " + esc(B.names[B.turn])}</h3><p class="note">${first ? "اضغط الحرف المحدد في وسط اللوحة ويطلع السؤال هنا." : "اضغط الحرف اللي يختارونه ويطلع السؤال هنا. وأي خلية ملوّنة تقدر تغيّر لونها بالضغط عليها."}</p></div>`;
+}
 function pageGridLocal() {
   if (!S || S.mode !== "grid") { location.hash = "#setup"; return ""; }
   const B = S;
+  if (wide()) { // لابتوب أو آيباد: اللوحة جنب، والسؤال في عمود جانبي بدل نافذة تغطي اللوحة
+    const side = B.cur ? `<div class="qbox qside">${gridQuestionBox(B, "local")}</div>` : idleSide(B);
+    return `<div class="game split">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
+    <div class="splitwrap"><div class="stage">${headline(B)}<div class="field">${teamCard(B, 0, true)}${teamCard(B, 1, true)}${frame(B, !B.win)}</div></div>
+    <aside class="side">${side}${panels()}<div class="sidelinks"><button class="linkbtn" data-a="undo">⟦undo⟧ تراجع عن آخر حكم</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><button class="linkbtn" data-a="round">⟦redo⟧ جولة جديدة</button></div></aside></div>${cellMenu()}</div>`;
+  }
   const modal = B.cur ? `<div class="modal"><div class="qbox">${gridQuestionBox(B, "local")}</div></div>` : "";
   return `<div class="game">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
     <div class="arena">${headline(B)}
@@ -755,6 +779,13 @@ function pageGridHost() {
   const B = S, c = B.cur, tvOk = Date.now() - tvSeen < 20000, r = c?.ring;
   const panel = c ? `<div class="panel qpanel">${r ? `<div class="alertbar t${r.team + 1}">${BELL_SVG}<span><b>${esc(B.names[r.team])}</b> ${r.pass ? "— الفرصة لهم" : "ضغط أسرع" + (r.name ? " — " + esc(r.name) : "")}</span></div>` : ""}${gridQuestionBox(B, "host")}</div>`
     : `<div class="panel">${B.win ? `<div class="win" style="font-size:28px">⟦trophy⟧ فاز فريق ${esc(B.names[B.win.team])}!</div><button class="btn green wide" data-a="round">تحدٍّ جديد ⟦arrow⟧</button>` : `<b>دور ${esc(B.names[B.turn])} — اضغط الحرف اللي يختارونه</b><p class="note">اضغط بطاقة الفريق لتغيير الدور، وأي خلية ملوّنة لتغيير لونها.</p>`}</div>`;
+  if (wide()) {
+    const side = c ? `<div class="qbox qside">${r ? `<div class="alertbar t${r.team + 1}">${BELL_SVG}<span><b>${esc(B.names[r.team])}</b> ${r.pass ? "— الفرصة لهم" : "ضغط أسرع" + (r.name ? " — " + esc(r.name) : "")}</span></div>` : ""}${gridQuestionBox(B, "host")}</div>` : idleSide(B);
+    return `<div class="game split">${NAV("مدير اللعبة", TOOLS(`${FRAMEBTN}<button data-a="link" title="الباركودات">⟦qr⟧</button>`))}
+    <div class="splitwrap"><div class="stage"><div class="row" style="align-items:center;justify-content:center">${stat(tvOk, "شاشة العرض متصلة", "شاشة العرض مو متصلة")}<span class="note">· رمز <b dir="ltr">${room}</b> · الجولة ${ar(B.round)}</span></div>
+      <div class="field">${teamCard(B, 0, true)}${teamCard(B, 1, true)}${frame(B, true)}</div></div>
+    <aside class="side">${side}${panels()}<div class="sidelinks"><button class="linkbtn" data-a="undo">⟦undo⟧ تراجع</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><button class="linkbtn" data-a="round">⟦redo⟧ جولة جديدة</button><button class="linkbtn" data-a="newGame">⟦plus⟧ لعبة جديدة</button><button class="linkbtn" data-a="link">⟦qr⟧ الباركودات</button><button class="linkbtn" data-a="becomeTV">⟦tv⟧ هذا الجهاز شاشة العرض</button></div></aside></div>${cellMenu()}${ui.link ? linkModal() : ""}</div>`;
+  }
   return `<div class="game ctl">${NAV("مدير اللعبة", TOOLS(`<button data-a="link" title="الباركودات">⟦qr⟧</button>`))}
     <div class="arena"><div class="row" style="align-items:center">${stat(tvOk, "شاشة العرض متصلة", "شاشة العرض مو متصلة")}<span class="note">· رمز <b dir="ltr">${room}</b> · الجولة ${ar(B.round)}</span></div>
       ${c ? panel : ""}

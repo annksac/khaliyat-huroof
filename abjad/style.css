@@ -470,6 +470,30 @@ button,a{touch-action:manipulation}
 @media(max-width:700px){.art{width:48px;height:48px;font-size:26px;border-radius:16px}.art svg.ic{width:26px;height:26px}.art b{font-size:14px}.art:after{width:20px;height:20px;right:-7px;top:-9px}}
 .navtitle:has(.links){overflow:visible;flex:1;display:flex;justify-content:flex-end}
 .links a.active:after{inset:auto 22% -14px;height:3px}
+/* ── لابتوب وآيباد: اللوحة + عمود السؤال جنبها ── */
+.split{--sidew:clamp(340px,33vw,470px)}
+.split .splitwrap{display:grid;grid-template-columns:minmax(0,1fr) var(--sidew);gap:clamp(14px,2vw,30px);align-items:start;width:min(96%,1720px);margin:0 auto;padding:14px 0 20px}
+.split .stage{text-align:center;min-width:0}
+.split .stage h2{font-size:clamp(22px,2.2vw,34px)}
+.split .field{grid-template-columns:1fr 1fr;gap:12px;margin:10px auto 0;width:100%;max-width:980px}
+.split .field .team{width:auto;grid-row:1;padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 14px;border-top-width:5px}
+.split .field .team b{font-size:clamp(26px,2.4vw,36px);line-height:1.1;order:-1}.split .field .team strong{font-size:clamp(17px,1.5vw,22px)}.split .field .team span{font-size:12px}.split .field .team .mini{font-size:12px}
+.split .frame{grid-column:1/3;grid-row:2;justify-self:center;margin-top:6px;width:fit-content}
+.split .frame svg{width:min(980px,calc(96vw - var(--sidew) - 70px),calc((100dvh - 250px)*var(--ar)))}
+.split .qside .ringc .disc{width:88px;height:88px}
+.split .side{position:sticky;top:12px;max-height:calc(100dvh - 96px);overflow:auto;display:grid;gap:12px;align-content:start;overscroll-behavior:contain}
+.split .qside{width:auto;max-height:none;overflow:visible;padding:20px;border:1.5px solid var(--line);box-shadow:0 10px 30px #0b1f7a12;animation:none}
+.split .qside .qtext{font-size:calc(clamp(19px,1.6vw,26px)*var(--qs,1))}
+.split .qside .dec{grid-template-columns:1fr 1fr}.split .qside .dec .btn.red{grid-column:1/3}
+.split .qside .pair{grid-template-columns:1fr 1fr}
+.split .qside.idle{gap:10px;padding:26px 20px}.split .qside.idle h3{font-size:22px;color:var(--blue)}
+.split .side .panel{margin:0;width:auto;max-width:none}
+.split .sidelinks{display:flex;flex-wrap:wrap;gap:4px 14px;justify-content:center;padding:4px 0}
+@media (orientation:portrait){
+  .split .splitwrap{grid-template-columns:1fr}
+  .split .side{position:static;max-height:none}
+  .split .frame svg{width:min(92vw,calc(46dvh*var(--ar)))}
+}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}
