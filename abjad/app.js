@@ -5,7 +5,7 @@
 import { Q, CATS, TYPES } from "./questions.js?v=2";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
-const APP_V = 32; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+const APP_V = 33; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
 fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
   if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
     sessionStorage.setItem("abjad:upd", String(j.v));
@@ -359,12 +359,19 @@ function logMsg(X, t, name, text, ok, c) { // سجل كل اللي انكتب م
 const AUTO_WAIT = 30, AUTO_ALL = 30, AUTO_PICK = 30000; // ثواني انتظار الجرس، وثواني «مفتوح للجميع»، ومهلة اختيار الحرف
 const ringDur = (X) => (X.auto ? Math.max(+X.timer || 0, 12) : X.timer); // بالتلقائي الجواب ينكتب بالجوال فيحتاج وقت أطول شوي
 const canPick = (B, t) => !!B?.auto && !B.cur && !B.autoNext && !B.win && B.started !== false && B.picker === t;
+const bellSeen = [{}, {}]; // آخر مرة شفنا فيها كل جوال جرس (لكل فريق)
+const bellsIn = () => bellSeen.map((o) => Object.values(o).some((x) => Date.now() - x < 16000));
 function autoTick() {
   if (role !== "host" || !S || S.mode !== "grid" || !S.auto || S.win || (S.host && S.host !== me)) return;
   const now = Date.now(), c = S.cur;
   if (!c) {
     if (ansActive(S)) return;
-    if (S.started === false && !S.autoNext) { S.autoNext = { cell: midCell(S.size), at: now + 5000 }; commit(); return; } // أول سؤال من الوسط بعد ٥ ثواني
+    if (S.started === false) { // أول سؤال ما يبدأ لين يدخل جوال واحد على الأقل بكل جرس
+      const inn = bellsIn(), ok = inn[0] && inn[1], w = ok ? null : inn.map(Number);
+      if (JSON.stringify(w) !== JSON.stringify(S.waitBells || null)) { S.waitBells = w; if (!ok) S.autoNext = null; commit(); return; }
+      if (!ok) return;
+      if (!S.autoNext) { S.autoNext = { cell: midCell(S.size), at: now + 5000 }; commit(); return; } // أول سؤال من الوسط بعد ٥ ثواني
+    }
     if (S.autoNext && now >= S.autoNext.at) { const i = S.autoNext.cell; S.autoNext = null; if (!S.owner[i]) { G.open(S, i); if (S.cur) S.cur.by = S.picker || 0; } commit(); return; }
     if (!S.autoNext && S.started !== false && now - (S.pickSince || now) > AUTO_PICK) { // ما اختاروا؟ نختار لهم حرف
       const free = S.owner.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
@@ -555,14 +562,14 @@ function connect() {
       }
     } else {
       c.subscribe([`${T}/hb`, `${T}/p/${me}`], { qos: 1 }); if (role === "tv") c.subscribe(`${T}/a`, { qos: 1 });
-      pub("a", { t: "hello", role, id: me }); ping();
+      pub("a", { t: "hello", role, id: me, team: bellTeam }); ping();
     }
     render();
   }, (topic, m, pkt) => {
     const k = topic.slice(T.length + 1);
     if (k === "s") return onState(m, pkt);
     if (role === "host") { if (k === "a") onAction(m); return; }
-    if (k === "a") { if (role === "tv" && m?.t === "need" && V && V.v === 2) { pub("s", V, true); pub("a", { t: "hello", role, id: me }); } return; } // المدير طلب اللعبة → الشاشة ترسلها بإعداداتها
+    if (k === "a") { if (role === "tv" && m?.t === "need" && V && V.v === 2) { pub("s", V, true); pub("a", { t: "hello", role, id: me, team: bellTeam }); } return; } // المدير طلب اللعبة → الشاشة ترسلها بإعداداتها
     if (k === "hb") { hostSeen = Date.now(); if (bestRtt > 5000 && m.t) clockOff = Date.now() - m.t; netUI(); return; }
     if (k === `p/${me}` && m.t === "pong") { // ضبط الساعة مع جهاز المدير (زي NTP)
       const now = Date.now(), rtt = now - m.c;
@@ -572,7 +579,7 @@ function connect() {
   });
   setInterval(() => {
     if (role === "host") pub("hb", { t: Date.now(), host: me });
-    else pub("a", { t: "hello", role, id: me });
+    else pub("a", { t: "hello", role, id: me, team: bellTeam });
     netUI();
     if (role === "host") { const tvOk = Date.now() - tvSeen < 20000; document.querySelectorAll(".tvstat").forEach((e) => { e.classList.toggle("ok", tvOk); const t = e.querySelector("span"); if (t) t.textContent = tvOk ? "شاشة العرض متصلة" : "شاشة العرض مو متصلة"; }); }
   }, 5000);
@@ -609,7 +616,7 @@ function events(P, N) { // أصوات وتنبيهات عند تغيّر الح�
 }
 function onAction(m) {
   if (!m || typeof m !== "object") return;
-  if (m.t === "hello") { if (m.role === "tv") { const first = Date.now() - tvSeen > 15000; tvSeen = Date.now(); if (first) { publish(); render(); } } return; }
+  if (m.t === "hello") { if (m.role === "bell") { bellSeen[m.team ? 1 : 0][m.id] = Date.now(); autoTick(); } if (m.role === "tv") { const first = Date.now() - tvSeen > 15000; tvSeen = Date.now(); if (first) { publish(); render(); } } return; }
   if (m.t === "ping") { pub(`p/${m.id}`, { t: "pong", c: m.c, h: Date.now() }); return; }
   if (!S || (S.host && S.host !== me)) return; // فيه جهاز مدير ثاني هو المسؤول
   if (m.t === "ring" || m.t === "buzz") { // نجمع الضغطات 350ms ونختار الأسبق بوقت الضغطة الفعلي
@@ -745,6 +752,7 @@ function teamCard(B, t, tap) {
 }
 function headline(B) {
   if (B.auto && !B.cur && !B.win) {
+    if (B.started === false && B.waitBells) { const miss = [0, 1].filter((t) => !B.waitBells[t]); return `<h2>${miss.length > 1 ? "ننتظر كل فريق يدخل بجوال على الجرس" : `ننتظر <em class="ink${miss[0] + 1}">فريق ${esc(B.names[miss[0]])}</em> يدخل على الجرس`}</h2><small>صوّروا باركود جرس فريقكم — اللعبة تبدأ أول ما يدخل جوال بكل جرس</small>`; }
     if (B.started === false) return `<h2>السؤال الأول من حرف «<em class="ink1">${esc(B.letters[midCell(B.size)])}</em>» اللي في الوسط</h2><small>يبدأ بعد لحظات · النمط التلقائي</small>`;
     if (B.autoNext) return `<h2>السؤال الجاي: حرف «<em class="ink${(B.picker || 0) + 1}">${esc(B.letters[B.autoNext.cell])}</em>»</h2><small>يبدأ بعد لحظات</small>`;
     return `<h2>دور <em class="ink${(B.picker || 0) + 1}">فريق ${esc(B.names[B.picker || 0])}</em> يختار الحرف</h2><small>من جوال الجرس</small>`;
@@ -1062,7 +1070,7 @@ function qrSide(B, waiting) {
   if (ui.hideQR && !waiting) return "";
   return `<aside class="qrs">
     ${B.auto ? "" : `<div class="qrcard host"><b>⟦crown⟧ مدير اللعبة</b>${qrLink(link.host(room, "grid"), "مدير اللعبة")}<small>امسحه بجوالك أو اضغط عليه</small></div>`}
-    ${[0, 1].map((t) => `<div class="qrcard t${t + 1}"><b>⟦bell⟧ جرس ${esc(B.names[t])}</b>${qrLink(link.bell(t), "جرس " + B.names[t])}<small>يقدر أكثر من شخص بالفريق</small></div>`).join("")}
+    ${[0, 1].map((t) => `<div class="qrcard t${t + 1}"><b>⟦bell⟧ جرس ${esc(B.names[t])}</b>${qrLink(link.bell(t), "جرس " + B.names[t])}${B.auto && B.started === false ? (B.waitBells && !B.waitBells[t] ? `<small class="inwait">ننتظر جوال من الفريق</small>` : `<small class="inok">⟦check⟧ دخل جوال</small>`) : "<small>يقدر أكثر من شخص بالفريق</small>"}</div>`).join("")}
   </aside>`;
 }
 function pageGridTV() {
@@ -1105,7 +1113,7 @@ function pageBell() {
   const c = B.cur, r = c?.ring;
   let st, can = false, mine = false, tm = null;
   if (B.win) st = "انتهى التحدي";
-  else if (!c && B.auto) st = B.autoNext ? `السؤال الجاي: حرف «${B.letters[B.autoNext.cell]}»` : B.started === false ? "السؤال الأول يبدأ بعد لحظات" : B.picker === t ? "دوركم: اختاروا الحرف تحت" : `فريق ${B.names[B.picker || 0]} يختار الحرف`;
+  else if (!c && B.auto) st = B.autoNext ? `السؤال الجاي: حرف «${B.letters[B.autoNext.cell]}»` : B.started === false ? (B.waitBells ? (B.waitBells[1 - t] ? "جاري تسجيل جوالكم…" : `ننتظر فريق ${B.names[1 - t]} يدخل على جرسه`) : "السؤال الأول يبدأ بعد لحظات") : B.picker === t ? "دوركم: اختاروا الحرف تحت" : `فريق ${B.names[B.picker || 0]} يختار الحرف`;
   else if (!c) st = "بانتظار السؤال";
   else if (!B.bells) st = "الجرس مقفل في هذي اللعبة";
   else if (c.rev) st = "انكشف الجواب";
