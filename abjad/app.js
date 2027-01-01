@@ -488,22 +488,26 @@ const HR = 50, HW = Math.sqrt(3) * HR;
 const cellXY = (i, N) => { const row = Math.floor(i / N), col = i % N; return [HW / 2 + col * HW + (row % 2 ? HW / 2 : 0), HR + row * 1.5 * HR]; };
 function boardGeom(B) {
   const N = B.size, zig = B.frame === "zig";
-  if (!zig) { const band = 26, pad = 8, off = band + pad, bw = N * HW + HW / 2, bh = 2 * HR + (N - 1) * 1.5 * HR; return { zig, off, offY: off, band, VW: bw + 2 * off, VH: bh + 2 * off }; }
-  // الحد الداخلي للطرف = حدود الخلايا + نفس الفراغ اللي بين الخلايا
-  const R1 = HR * 1.015, band = 30, ang = (k) => ((60 * k - 90) * Math.PI) / 180;
-  const V = (i, k) => { const [x, y] = cellXY(i, N); return [x + R1 * Math.cos(ang(k)), y + R1 * Math.sin(ang(k))]; }; // k: 0 فوق، 1 أعلى يمين، 2 أسفل يمين، 3 تحت، 4 أسفل يسار، 5 أعلى يسار
-  const last = N - 1, top = [V(0, 5)], bot = [V(last * N, 4)], L = [], Rt = [];
-  for (let c = 0; c < N; c++) top.push(V(c, 0), V(c, 1));
-  for (let c = 0; c < N; c++) bot.push(V(last * N + c, 3), V(last * N + c, 2));
+  const band = 26, pad = 8, off = band + pad, bw = N * HW + HW / 2, bh = 2 * HR + (N - 1) * 1.5 * HR;
+  const base = { zig, off, offY: off, band, VW: bw + 2 * off, VH: bh + 2 * off };
+  if (!zig) return base;
+  // نفس الإطار المستقيم بالضبط، بس الحافة الداخلية للطرف تمشي مع شكل السداسيات وبينها وبين الخلايا نفس الفراغ
+  const c30 = Math.cos(Math.PI / 6), R1 = (HR * 0.985 * c30 + pad) / c30, ang = (k) => ((60 * k - 90) * Math.PI) / 180;
+  const V = (i, k) => { const [x, y] = cellXY(i, N); return [off + x + R1 * Math.cos(ang(k)), off + y + R1 * Math.sin(ang(k))]; }; // k: 0 فوق، 1 أعلى يمين، 2 أسفل يمين، 3 تحت، 4 أسفل يسار، 5 أعلى يسار
+  const X = (p1, p2, p3, p4) => { // نقطة التقاء خطين (عشان الحافة تطلع نظيفة بدون شظايا)
+    const d = (p1[0] - p2[0]) * (p3[1] - p4[1]) - (p1[1] - p2[1]) * (p3[0] - p4[0]); if (Math.abs(d) < 1e-6) return p2;
+    const t = ((p1[0] - p3[0]) * (p3[1] - p4[1]) - (p1[1] - p3[1]) * (p3[0] - p4[0])) / d; return [p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])];
+  };
+  const last = N - 1, top = [V(0, 5)], bot = [V(last * N, 4)], L = [], R = [];
+  for (let c = 0; c < N; c++) { top.push(V(c, 0)); if (c < last) top.push(X(V(c, 0), V(c, 1), V(c + 1, 5), V(c + 1, 0))); else top.push(V(c, 1)); }
+  for (let c = 0; c < N; c++) { const i = last * N + c; bot.push(V(i, 3)); if (c < last) bot.push(X(V(i, 3), V(i, 2), V(i + 1, 4), V(i + 1, 3))); else bot.push(V(i, 2)); }
   for (let r = 0; r < N; r++) {
-    const a = r * N, b = r * N + last, even = r % 2 === 0;
-    if (even) { if (r > 0) L.push(V(a, 0)); L.push(V(a, 5), V(a, 4)); if (r < last) L.push(V(a, 3)); } else L.push(V(a, 5), V(a, 4));
-    if (!even) { if (r > 0) Rt.push(V(b, 0)); Rt.push(V(b, 1), V(b, 2)); if (r < last) Rt.push(V(b, 3)); } else Rt.push(V(b, 1), V(b, 2));
+    const a = r * N, b = r * N + last;
+    L.push(V(a, 5), V(a, 4)); R.push(V(b, 1), V(b, 2));
+    if (r < last) { L.push(X(V(a, 4), V(a, 3), V(a + N, 0), V(a + N, 5))); R.push(X(V(b, 2), V(b, 3), V(b + N, 0), V(b + N, 1))); }
   }
-  const all = [...top, ...bot, ...L, ...Rt], xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-  const x0 = Math.min(...xs) - band, x1 = Math.max(...xs) + band, y0 = Math.min(...ys) - band, y1 = Math.max(...ys) + band;
-  const sh = (p) => [p[0] - x0, p[1] - y0];
-  return { zig, off: -x0, offY: -y0, band, VW: x1 - x0, VH: y1 - y0, top: top.map(sh), bot: bot.map(sh), L: L.map(sh), R: Rt.map(sh) };
+  const clampP = (p) => [Math.max(band, Math.min(base.VW - band, p[0])), Math.max(band, Math.min(base.VH - band, p[1]))]; // ما يطلع عن سماكة الطرف
+  return { ...base, top: top.map(clampP), bot: bot.map(clampP), L: L.map(clampP), R: R.map(clampP) };
 }
 const P = (arr) => arr.map((p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
 function boardSVG(B, tap) {
@@ -511,11 +515,10 @@ function boardSVG(B, tap) {
   const route = new Set(B.win?.path || []), cur = B.cur?.cell, mid = B.started === false && !B.cur ? midCell(N) : -1;
   let s = `<svg viewBox="0 0 ${VW.toFixed(1)} ${VH.toFixed(1)}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="لوحة الحروف"><rect class="bg" width="${VW.toFixed(1)}" height="${VH.toFixed(1)}"/>`;
   if (g.zig) {
-    // الطرف العلوي والسفلي على عرض اللوحة كامل، والجانبيين يبدون من أول صف ويخلصون عند آخر صف
-    const Ls = g.L[0], Le = g.L[g.L.length - 1], Rs = g.R[0], Re = g.R[g.R.length - 1];
-    s += `<polygon class="band1" points="${P([[0, 0], [VW, 0], [VW, Rs[1]], ...g.top.slice().reverse(), [0, Ls[1]]])}"/>`;
-    s += `<polygon class="band1" points="${P([[0, Le[1]], ...g.bot, [VW, Re[1]], [VW, VH], [0, VH]])}"/>`;
-    s += `<polygon class="band2" points="${P([[0, Ls[1]], ...g.L, [0, Le[1]]])}"/><polygon class="band2" points="${P([[VW, Rs[1]], ...g.R, [VW, Re[1]]])}"/>`;
+    // زوايا مائلة مثل الإطار المستقيم: كل طرف من زاوية اللوحة لين أول/آخر خلية
+    const TL = [0, 0], TR = [VW, 0], BL = [0, VH], BR = [VW, VH], Ls = g.L[0], Le = g.L[g.L.length - 1], Rs = g.R[0], Re = g.R[g.R.length - 1];
+    s += `<polygon class="band1" points="${P([TL, TR, Rs, ...g.top.slice().reverse(), Ls])}"/><polygon class="band1" points="${P([BL, Le, ...g.bot, Re, BR])}"/>`;
+    s += `<polygon class="band2" points="${P([TL, ...g.L, BL])}"/><polygon class="band2" points="${P([TR, ...g.R, BR])}"/>`;
   } else {
     const b = g.band;
     s += `<polygon class="band1" points="0,0 ${VW},0 ${VW - b},${b} ${b},${b}"/><polygon class="band1" points="0,${VH} ${VW},${VH} ${VW - b},${VH - b} ${b},${VH - b}"/>`;
