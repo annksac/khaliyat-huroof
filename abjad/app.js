@@ -5,7 +5,7 @@
 import { Q, CATS, TYPES } from "./questions.js?v=2";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
-const APP_V = 35; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+const APP_V = 36; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
 fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
   if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
     sessionStorage.setItem("abjad:upd", String(j.v));
@@ -661,7 +661,7 @@ function onAction(m) {
   if (m.t === "pick" && S.mode === "grid") { // فريق الدور اختار الحرف الجاي من جواله
     const t = m.team ? 1 : 0, i = +m.cell;
     if (!canPick(S, t) || !(i >= 0 && i < S.owner.length) || S.owner[i]) return;
-    S.autoNext = { cell: i, at: Math.max(Date.now() + 2500, (S.showAns?.at || 0) + ANS_MS + 300) };
+    S.autoNext = { cell: i, at: Math.max(Date.now() + 2500, (S.showAns?.at || 0) + ANS_MS + 600) };
     toast(`فريق ${S.names[t]} اختار حرف «${S.letters[i]}»`); beep(660, 0.15); commit(); return;
   }
   if (m.t === "ganswer" && S.mode === "grid") { // جواب مكتوب من جوال جرس
@@ -706,7 +706,19 @@ const barTag = (x) => (x && x.dur ? `<div class="bar"><i data-bar></i></div>` : 
 // صورة الجواب (مختارة ومراجعة، من ويكيبيديا) تظهر فوق الجواب وقت كشفه — مو كل الأجوبة لها صورة
 let IMGS = {};
 fetch("images.json?v=1").then((r) => r.json()).then((j) => { IMGS = j || {}; render.last = null; render(); }).catch(() => {});
-const ansImg = (qi) => { const u = IMGS[Q[qi][5]]; return u ? `<img class="ansimg" src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""; };
+const bigOf = (u) => (u && /\/thumb\//.test(u) && /\/500px-/.test(u) ? u.replace("/500px-", "/960px-") : "");
+const BIGBAD = new Set(), PRE = new Set();
+function preImg(qi) {
+  const u = IMGS[Q[qi]?.[5]]; if (!u || PRE.has(qi)) return; PRE.add(qi);
+  const b = bigOf(u), im = new Image(); im.referrerPolicy = "no-referrer";
+  im.onerror = () => { if (b && im.src === b) { BIGBAD.add(qi); im.src = u; } };
+  im.src = b || u;
+}
+const ansImg = (qi) => {
+  const u = IMGS[Q[qi][5]]; if (!u) return "";
+  const b = bigOf(u), src = b && !BIGBAD.has(qi) ? b : u;
+  return `<img class="ansimg" src="${esc(src)}" data-s="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="if(this.dataset.s&&this.src!==this.dataset.s){this.src=this.dataset.s}else{this.remove()}">`;
+};
 const solTag = (qi) => `${ansImg(qi)}<div class="sol"><small>الجواب</small>${esc(Q[qi][2])}</div>`;
 const flagBtn = (qi) => `<button class="flag" data-a="report" data-q="${qi}">⟦flag⟧ بلاغ</button>`;
 const stat = (ok, yes, no) => `<span class="status tvstat${ok ? " ok" : ""}"><i></i><span>${ok ? yes : no}</span></span>`;
@@ -807,16 +819,23 @@ function ansActive(X) { // نافذة الجواب (٥ ثواني) بعد الح
   const a = X?.mode === "grid" ? X.showAns : null; if (!a) return false;
   if (a.id !== ui.ansId) {
     ui.ansId = a.id; const age = (role === "host" || role === "local" ? Date.now() : Date.now() - clockOff) - a.at;
-    ui.ansUntil = age >= 0 && age < ANS_MS + 1500 ? Date.now() + Math.max(1200, ANS_MS - Math.max(0, age)) : 0;
+    ui.ansUntil = age > -4000 && age < ANS_MS + 2500 ? Date.now() + ANS_MS : 0; // ٥ ثواني كاملة من لحظة ما يظهر على هذا الجهاز (ما نعتمد على فرق الساعات)
     if (ui.ansUntil) setTimeout(() => { render.last = null; render(); }, ui.ansUntil - Date.now() + 30);
   }
   return Date.now() < (ui.ansUntil || 0);
+}
+let $ovl = null, ovKey = "";
+function syncOverlay(X) {
+  const on = X?.mode === "grid" && ansActive(X) && role !== "bell" && role !== "player", k = on ? X.showAns.id : "";
+  if (k === ovKey) return; ovKey = k;
+  if (!$ovl) { $ovl = document.createElement("div"); $ovl.id = "ovl"; document.body.appendChild($ovl); }
+  $ovl.innerHTML = on ? icons(ansOverlay(X)) : "";
 }
 function ansOverlay(X) {
   if (role === "bell" || role === "player" || !ansActive(X)) return ""; // جوالات الجرس ما تغطيها (عشان يختارون الحرف الجاي)
   const a = X.showAns, left = Math.max(0, ui.ansUntil - Date.now());
   const res = a.t >= 0 ? `<div class="ares good t${a.t + 1}">⟦check⟧ الخلية لفريق ${esc(X.names[a.t])}${a.f?.name ? " — " + esc(a.f.name) : ""}</div>` : a.gave ? `<div class="ares">الفريقين ما عرفوا — سؤال جديد لنفس الحرف</div>` : `<div class="ares">ما أحد عرف الجواب</div>`;
-  return `<div class="ansov${role === "host" && !AUTO ? " host" : ""}"><div class="ansbox2"><div class="ahead"><span class="lt t${Math.max(0, a.t) + 1}">${esc(a.L || "")}</span>${res}</div>${solTag(a.qi)}${a.f?.text && a.f.text !== Q[a.qi][2] ? `<p class="note">كتبوا: «${esc(a.f.text)}»</p>` : ""}<div class="abar"><i style="animation-duration:${left}ms"></i></div></div></div>`;
+  return `<div class="ansov${role === "host" && !AUTO ? " host" : ""}${IMGS[Q[a.qi][5]] ? " withimg" : ""}"><div class="ansbox2"><div class="ahead"><span class="lt t${Math.max(0, a.t) + 1}">${esc(a.L || "")}</span>${res}</div>${solTag(a.qi)}${a.f?.text && a.f.text !== Q[a.qi][2] ? `<p class="note">كتبوا: «${esc(a.f.text)}»</p>` : ""}<div class="abar"><i style="animation-duration:${left}ms"></i></div></div></div>`;
 }
 function flashTag(B) { // نتيجة آخر جواب مكتوب تظهر ثواني
   const f = B.flash; if (!f || Date.now() > (ui.flashUntil || 0) || (f.ok && ansActive(B))) return "";
@@ -1449,7 +1468,8 @@ function render() {
   const y = scrollY, ae = document.activeElement, focus = ae?.name || ae?.id, val = ae?.value;
   document.body.classList.toggle("tv", isTV);
   const gate = (isTV || (role === "local" && location.hash === "#board")) && !audioOn() && !muted ? `<button class="sndgate" data-a="sndOn">⟦vol⟧ اضغط هنا لتشغيل الصوت</button>` : "";
-  const out = icons(html + (X?.mode === "grid" ? ansOverlay(X) + flashTag(X) + logModal(X) : "") + voicesModal() + gate + reportModal() + howModal());
+  const out = icons(html + (X?.mode === "grid" ? flashTag(X) + logModal(X) : "") + voicesModal() + gate + reportModal() + howModal());
+  syncOverlay(X); if (X?.mode === "grid" && X.cur) preImg(X.cur.qi);
   if (out === render.last) { tick(); return; } // ما تغيّر شي → ما نعيد الرسم (أسلس وما يرمش)
   render.last = out;
   const keep = new Set([...$app.querySelectorAll(".modal[data-k]")].map((e) => e.dataset.k));

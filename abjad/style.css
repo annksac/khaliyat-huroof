@@ -698,3 +698,9 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .giveup svg{width:19px;height:19px;color:#b4232a}
 .gavenote{margin:0 auto 14px;max-width:320px;color:#5b6070;font-size:14px;display:flex;gap:6px;align-items:center;justify-content:center;text-align:center}
 .gavenote svg{width:16px;height:16px;flex:none;color:#b4232a}
+/* نافذة الجواب: الصورة كبيرة تغطي أغلب الشاشة والجواب تحتها */
+.ansov.withimg:not(.host) .ansbox2{width:min(96vw,1500px);max-height:96dvh;gap:10px;padding:clamp(12px,1.6vw,24px)}
+.ansov.withimg .ansimg{height:min(64vh,calc(96dvh - 250px));width:auto;max-width:100%;max-height:none;object-fit:contain;border:0;padding:0;background:transparent;margin:0 auto}
+.ansov.withimg.host .ansimg{height:min(46vh,calc(100dvh - 330px))}
+.ansov.withimg:not(.host) .sol{font-size:clamp(28px,3.4vw,60px);padding:10px 16px}
+.ansov.withimg .ares{font-size:clamp(18px,1.8vw,30px)}
