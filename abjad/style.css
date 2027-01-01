@@ -609,3 +609,11 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .phoneBell.off{filter:grayscale(.85);opacity:.5!important;box-shadow:none!important}
 .flash{top:42%;font-size:clamp(18px,2vw,32px);padding:16px 28px}
 .logit em{justify-content:flex-start}
+
+/* ── اختيار صوت القارئ ── */
+.vlist{display:grid;gap:6px;max-height:34vh;overflow:auto}
+.vitem{display:grid;gap:2px;text-align:right;border:1.5px solid var(--line);background:white;padding:8px 12px;font:inherit;cursor:pointer}
+.vitem b{font-size:15px}.vitem small{color:var(--muted);font-size:12px}
+.vitem.on{border-color:var(--blue);background:#eef1ff}.vitem.on b{color:var(--blue)}
+.vtips{text-align:right;background:#f7f8fc;border:1px solid var(--line);padding:10px 14px;display:grid;gap:4px}
+.vtips b{font-size:15px}.vtips p{margin:0;font-size:13px;color:var(--muted);line-height:1.7}

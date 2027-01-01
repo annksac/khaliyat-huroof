@@ -153,25 +153,37 @@ function unlockAudio() {
 // ── القارئ الصوتي للسؤال (شاشة العرض واللعب بشاشة واحدة فقط، جوال المدير ما يقرأ) ──
 const TTS = {
   ok: "speechSynthesis" in window, voice: null,
-  pick() {
-    if (!this.ok) return;
-    const score = (v) => (/ar[-_]SA/i.test(v.lang) ? 5 : 0) + (/majed|maged|tarik|hamed|naayf|zariyah|hoda|shakir|google|premium|enhanced|neural|natural|online/i.test(v.name) ? 4 : 0) + (/compact|eloquence/i.test(v.name) ? -3 : 0);
-    const vs = speechSynthesis.getVoices().filter((v) => /^ar/i.test(v.lang));
-    this.voice = vs.sort((a, b) => score(b) - score(a))[0] || null;
+  list() { return this.ok ? speechSynthesis.getVoices().filter((v) => /^ar/i.test(v.lang)) : []; },
+  score(v) { // الأصوات الطبيعية (Natural/Online/Enhanced) أول، والأصوات الآلية الرديئة آخر
+    return (/natural|online|neural|premium|enhanced|siri/i.test(v.name) ? 10 : 0) + (/hamed|zariyah|majed|maged|tarik|hoda|naayf|shakir|google/i.test(v.name) ? 4 : 0) + (/ar[-_]SA/i.test(v.lang) ? 3 : 0) + (/compact|eloquence/i.test(v.name) ? -6 : 0);
   },
-  say(text) {
-    if (!this.ok || muted) return;
+  pick() {
+    const vs = this.list(), want = ls.get("abjad:voice");
+    this.voice = (want && vs.find((v) => v.name === want)) || vs.slice().sort((a, b) => this.score(b) - this.score(a))[0] || null;
+  },
+  // تنظيف النص قبل القراءة: ما يقرأ علامات الترقيم ولا أرقام الآيات، ويفصل الجمل بوقفات طبيعية
+  prep(text) {
+    let t = String(text)
+      .replace(/ﷺ/g, " صلى الله عليه وسلم ")
+      .replace(/﴾\s*[^،؟?﴿﴾\n]{1,25}?:\s*[\d٠-٩]+(\s*[-–]\s*[\d٠-٩]+)?/g, "﴾") // ﴿...﴾ البقرة: 255 → نشيل المرجع
+      .replace(/\[[^\]]{0,30}?[\d٠-٩]+[^\]]{0,10}\]/g, " ") // [البقرة: 255]
+      .replace(/[ۚۖۗۛۙۘ۝۞«»"()[\]{}/]/g, " ").replace(/\s*\n\s*/g, " "); // الأقواس وكسر السطر ما توقف القراءة
+    const parts = t.split(/[؟?!.،,:؛;…—–\-﴿﴾]+/).map((x) => x.replace(/ـ/g, "").replace(/\s+/g, " ").trim()).filter((x) => /[\u0621-\u064A0-9٠-٩]/.test(x));
+    const out = [];
+    for (let p of parts) { while (p.length > 140) { const k = p.lastIndexOf(" ", 110) > 40 ? p.lastIndexOf(" ", 110) : 110; out.push(p.slice(0, k)); p = p.slice(k).trim(); } if (p) out.push(p); }
+    return out;
+  },
+  say(text, force) {
+    if (!this.ok || (muted && !force)) return;
     try {
-      speechSynthesis.cancel(); if (!this.voice) this.pick();
-      const clean = String(text).replace(/﴾\s*[^،؟?﴿﴾]{1,25}?:\s*[\d٠-٩]+(\s*[-–]\s*[\d٠-٩]+)?\s*،?/g, "، ").replace(/[«»"()\[\]{}ـ﴿﴾]/g, " ").replace(/\s+/g, " ").trim(); // نشيل اسم السورة ورقم الآية من القراءة
-      const parts = clean.split(/(?<=[،,.؟?!:؛\n])\s*/).map((x) => x.trim()).filter(Boolean); // نقسمه جمل قصيرة عشان يطلع واضح وما يتقطع
-      const chunks = []; for (const p of parts.length ? parts : [clean]) { let r = p; while (r.length > 140) { const k = r.lastIndexOf(" ", 110) > 40 ? r.lastIndexOf(" ", 110) : 110; chunks.push(r.slice(0, k)); r = r.slice(k).trim(); } if (r) chunks.push(r); } // الجمل الطويلة تنقسم عشان بعض المتصفحات توقف القراءة بالنص
-      for (const p of chunks) { const u = new SpeechSynthesisUtterance(p); if (this.voice) u.voice = this.voice; u.lang = this.voice?.lang || "ar-SA"; u.rate = 0.9; u.pitch = 1; u.volume = 1; speechSynthesis.speak(u); }
+      speechSynthesis.cancel(); this.pick();
+      const rate = +(ls.get("abjad:rate") || 0.95);
+      for (const p of this.prep(text)) { const u = new SpeechSynthesisUtterance(p); try { if (this.voice) u.voice = this.voice; } catch { /* */ } u.lang = this.voice?.lang || "ar-SA"; u.rate = rate; u.pitch = 1; u.volume = 1; speechSynthesis.speak(u); }
     } catch { /* */ }
   },
   stop() { try { if (this.ok) speechSynthesis.cancel(); } catch { /* */ } },
 };
-if (TTS.ok) { TTS.pick(); speechSynthesis.onvoiceschanged = () => TTS.pick(); }
+if (TTS.ok) { TTS.pick(); speechSynthesis.onvoiceschanged = () => { TTS.pick(); if (ui.voices) render(); }; }
 const readsHere = (X) => X?.mode === "grid" && ((role === "tv" && X.voice?.tv !== false) || (role === "local" && X.voice?.one !== false)); // هذا الجهاز يقرأ السؤال؟ (مفعّل افتراضيًا)
 const showsHere = (X) => (role === "tv" ? X.show?.tv : role === "local" ? X.show?.one !== false : true);
 let spokeKey = "", sayKey = null;
@@ -247,7 +259,7 @@ let S = role === "host" || role === "local" ? ls.get(HKEY) : null; // الحال
 if (S && S.v !== 2) S = null;
 let V = null; // الحالة اللي وصلت من الوسيط (للشاشة والجرس واللاعب)
 let D = null; // تحدي اليوم
-let ui = { log: null, menu: null, panel: null, link: false, report: null, how: false, hideQR: ls.get("abjad:hideqr") === 1, bank: { L: "", cat: -1, type: -1, q: "", hide: false, limit: 50 }, rang: null };
+let ui = { voices: false, log: null, menu: null, panel: null, link: false, report: null, how: false, hideQR: ls.get("abjad:hideqr") === 1, bank: { L: "", cat: -1, type: -1, q: "", hide: false, limit: 50 }, rang: null };
 const defShow = () => ({ ctl: true, tv: true, bell: false });
 
 // الإعدادات الافتراضية لتحدي الحروف (تنفتح فيها اللعبة على طول لما يدخل المدير وما فيه لعبة)
@@ -588,7 +600,7 @@ function netUI() {
 // ── أجزاء الواجهة ────────────────────────────────────────────────────────
 const NAV = (title, tools = "") => `<header><nav class="wrap"><a class="logo" href="${base}">أبجد<span>✦</span></a>${title ? `<div class="navtitle">${title}</div>` : ""}<div class="tools">${tools}</div></nav></header>`;
 const FRAMEBTN = `<button data-a="frameSwap" title="تغيير شكل الإطار">⟦cells⟧</button>`;
-const TOOLS = (extra = "") => `${role === "tv" ? `<button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button>` : ""}${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
+const TOOLS = (extra = "") => `${role === "tv" || (role === "local" && location.hash === "#board") ? `<button data-a="voices" title="صوت القارئ">⟦speak⟧</button>` : ""}${role === "tv" ? `<button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button>` : ""}${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
 const FEED = `mailto:${MAIL}?subject=${encodeURIComponent("شاركنا رأيك — أبجد")}`;
 const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">⟦book⟧ بنك الأسئلة</a> · <a href="${FEED}">⟦msg⟧ شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">⟦mail⟧ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ⟦ext⟧</a></div></footer>`;
 const timeTag = (x) => (x && x.dur ? `<span class="time" data-timer>⟦timer⟧ ${ar(Math.ceil(remain(x)))}</span>` : "");
@@ -690,6 +702,20 @@ function ansBox(B, t, a) { // مستطيل فريق: اسم الفريق — ا�
 function ansRow(B) { // وقت السؤال: مستطيلين فوق
   const c = B.cur; if (!c || !B.bells) return "";
   return `<div class="ansrow">${[0, 1].map((t) => ansBox(B, t, c.ans?.[t])).join("")}</div>`;
+}
+function voicesModal() { // اختيار صوت القارئ لهذا الجهاز
+  if (!ui.voices) return "";
+  const vs = TTS.list().slice().sort((a, b) => TTS.score(b) - TTS.score(a)), cur = TTS.voice?.name, rate = +(ls.get("abjad:rate") || 0.95);
+  const good = (v) => /natural|online|neural|premium|enhanced|siri/i.test(v.name);
+  return `<div class="modal" data-a="voicesClose"><div class="qbox" data-stop><h3>⟦speak⟧ صوت القارئ في هذا الجهاز</h3>
+    ${vs.length ? `<div class="vlist">${vs.map((v) => `<button class="vitem${v.name === cur ? " on" : ""}" data-a="voicePick" data-v="${esc(v.name)}"><b>${esc(v.name)}</b><small>${esc(v.lang)}${good(v) ? " · صوت طبيعي" : ""}</small></button>`).join("")}</div>` : `<p class="note">ما لقينا صوت عربي في هذا الجهاز.</p>`}
+    <div class="fld"><b>سرعة القراءة</b><div class="secin"><input type="range" min="0.7" max="1.2" step="0.05" value="${rate}" id="rateIn"><span id="rateOut">${ar(Math.round(rate * 100))}٪</span></div></div>
+    <button class="btn" data-a="voiceTest">⟦vol⟧ جرّب الصوت</button>
+    <div class="vtips"><b>تبي صوت أوضح؟</b>
+      <p>لابتوب ويندوز: افتح الموقع بمتصفح Microsoft Edge، فيه أصوات طبيعية مجانية (Hamed وZariyah).</p>
+      <p>آيفون وآيباد: الإعدادات ← تسهيلات الاستخدام ← المحتوى المنطوق ← الأصوات ← العربية، ونزّل صوت «ماجد» المحسّن، وبعدين ارجع هنا واختاره.</p>
+      <p>ماك: إعدادات النظام ← تسهيلات الاستخدام ← المحتوى المنطوق ← صوت النظام ← إدارة الأصوات، ونزّل صوت عربي محسّن.</p></div>
+    <button class="btn line sm" data-a="voicesClose">إغلاق</button></div></div>`;
 }
 function logModal(B) { // سجل اللي انكتب من الأجراس
   if (ui.log == null || !B) return "";
@@ -1260,7 +1286,7 @@ function render() {
   const y = scrollY, ae = document.activeElement, focus = ae?.name || ae?.id, val = ae?.value;
   document.body.classList.toggle("tv", role === "tv");
   const gate = (role === "tv" || (role === "local" && location.hash === "#board")) && !audioOn() && !muted ? `<button class="sndgate" data-a="sndOn">⟦vol⟧ اضغط هنا لتشغيل الصوت</button>` : "";
-  const out = icons(html + (X?.mode === "grid" ? flashTag(X) + logModal(X) : "") + gate + reportModal() + howModal());
+  const out = icons(html + (X?.mode === "grid" ? flashTag(X) + logModal(X) : "") + voicesModal() + gate + reportModal() + howModal());
   if (out === render.last) { tick(); return; } // ما تغيّر شي → ما نعيد الرسم (أسلس وما يرمش)
   render.last = out;
   $app.innerHTML = out;
@@ -1330,6 +1356,10 @@ document.addEventListener("click", (e) => {
     case "home": go(base); return;
     case "mute": muted = !muted; ls.set("abjad:mute", muted ? 1 : 0); render(); return;
     case "full": fullscreen(); return;
+    case "voices": ui.voices = true; TTS.pick(); render(); return;
+    case "voicesClose": ui.voices = false; render(); return;
+    case "voicePick": ls.set("abjad:voice", d.v); TTS.pick(); TTS.say("هذا صوت القارئ. ما عاصمة المملكة العربية السعودية؟", true); render(); return;
+    case "voiceTest": { const X = role === "tv" ? V : S; TTS.say(X?.cur ? Q[X.cur.qi][1] : "هذا صوت القارئ. ما عاصمة المملكة العربية السعودية؟", true); return; }
     case "logOpen": ui.log = +d.t; render(); return;
     case "logClose": ui.log = null; render(); return;
     case "sayTV": if (S?.cur) { S.sayReq = rid(); commit(); toast("شاشة العرض تعيد قراءة السؤال"); } return;
@@ -1471,6 +1501,7 @@ document.addEventListener("submit", (e) => {
 document.addEventListener("input", (e) => {
   const t = e.target, id = t.id, b = ui.bank;
   if (id === "lvsel") { ui.lv = +t.value; render(); return; }
+  if (id === "rateIn") { ls.set("abjad:rate", +t.value); document.getElementById("rateOut").textContent = ar(Math.round(+t.value * 100)) + "٪"; return; }
   if (id === "qsizeIn") { document.getElementById("qsizeOut").textContent = ar(Math.round(+t.value * 100)) + "٪"; document.documentElement.style.setProperty("--qs", String(+t.value * (ls.get("abjad:qzoom") || 1))); return; }
   if (t.name === "c1" || t.name === "c2" || t.name === "c1_x" || t.name === "c2_x") { // معاينة الألوان مباشرة
     const n = t.name.slice(0, 2), f = t.form;
