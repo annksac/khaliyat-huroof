@@ -619,3 +619,14 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .vtips b{font-size:15px}.vtips p{margin:0;font-size:13px;color:var(--muted);line-height:1.7}
 /* سداسي الحرف بأعلى السؤال: بنسبة السداسي الصحيحة بدل ما يكون ممطوط */
 .qhead .lt{padding:0!important;width:clamp(58px,4.6vw,92px);aspect-ratio:.866;height:auto;display:grid;place-items:center;line-height:1;font-size:clamp(28px,2.4vw,46px);flex:none}
+
+/* تكبير وتصغير السؤال من داخل السؤال نفسه */
+.qbox{position:relative}
+.qzoomin{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin:-6px 0 -4px}
+.qzoomin button{border:1.5px solid var(--line);background:white;font:inherit;font-weight:900;font-size:16px;min-width:42px;height:34px;cursor:pointer;color:var(--ink);touch-action:manipulation}
+.qzoomin button:active{background:#eef1ff}
+.qzoomin span{font-size:13px;font-weight:800;color:var(--muted);min-width:42px;text-align:center}
+.qzoomin small{font-size:12px;color:var(--muted);font-weight:700;margin-inline-end:auto}
+.quick button.rec{border-color:#2e9d4a;position:relative}
+.quick button i{display:block;font-style:normal;font-size:10px;font-weight:800;color:#1f7a35;line-height:1}
+.quick button.on i{color:#fff}

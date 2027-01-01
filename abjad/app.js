@@ -275,7 +275,8 @@ let ui = { voices: false, log: null, menu: null, panel: null, link: false, repor
 const defShow = () => ({ ctl: true, tv: true, bell: false });
 
 // الإعدادات الافتراضية لتحدي الحروف (تنفتح فيها اللعبة على طول لما يدخل المدير وما فيه لعبة)
-const GRID_DEFAULTS = () => ({ frame: "box", size: 5, timer: 10, cats: [0, 1, 2, 3, 4], first: 0, names: ["الصقور", "النمور"], colors: [...DEFC], bells: true, hostPlays: true, show: { ctl: true, tv: false, bell: false }, voice: { tv: true, one: true } });
+const GRID_DEFAULTS = () => ({ frame: "box", size: 5, timer: 5, cats: [0, 1, 2, 3, 4], first: 0, names: ["الصقور", "النمور"], colors: [...DEFC], bells: true, hostPlays: true, show: { ctl: true, tv: false, bell: false }, voice: { tv: true, one: true } });
+{ const p = ls.get("abjad:prefs:grid"); if (p && !ls.get("abjad:t5") && p.timer === 10) { p.timer = 5; ls.set("abjad:prefs:grid", p); } ls.set("abjad:t5", 1); } // الوقت الافتراضي القديم ١٠ → الموصى به ٥
 function prefs(mode = "grid") {
   const d = { grid: GRID_DEFAULTS(), room: { teams: false, seconds: 20, total: 10, cats: [0, 1, 2, 3, 4], show: defShow() }, speed: { level: 1, self: false, seconds: 30, total: 10 } }[mode];
   return { ...d, ...(ls.get(`abjad:prefs:${mode}`) || {}) };
@@ -703,6 +704,8 @@ function headline(B) {
 }
 // دائرة الجرس: نص بنص قبل الضغط، وتتعبى بلون الفريق اللي ضغط أسرع
 const who = (B, t, name) => `فريق ${esc(B.names[t])}${name ? " — " + esc(name) : ""}`;
+const zoomQ = () => `<div class="qzoomin"><button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><span>${ar(Math.round((ls.get("abjad:qzoom") || 1) * 100))}٪</span><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button></div>`;
+const zoomAll = (B) => `<div class="qzoomin host"><small>حجم السؤال على الشاشات</small><button data-a="qsizeAll" data-d="-0.1">أ−</button><span>${ar(Math.round((B.qsize || 1) * 100))}٪</span><button data-a="qsizeAll" data-d="0.1">أ+</button></div>`;
 function flashTag(B) { // نتيجة آخر جواب مكتوب تظهر ثواني
   const f = B.flash; if (!f || Date.now() > (ui.flashUntil || 0)) return "";
   return `<div class="flash ${f.ok ? "good" : "bad"} t${f.team + 1}"><b>${who(B, f.team, f.name)}</b><span>${esc(f.text)}</span><em>${f.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"}</em></div>`;
@@ -808,7 +811,7 @@ const readShow = (f) => ({ ctl: f.has("sh_ctl"), tv: f.has("sh_tv"), bell: f.has
 const voiceChips = (v = {}, sh = {}) => `<div class="fld"><b>⟦speak⟧ قراءة السؤال بصوت</b><div class="chips"><label><input type="checkbox" name="rd_tv"${v.tv !== false ? " checked" : ""}>شاشة العرض تقرأ السؤال</label><label><input type="checkbox" name="rd_one"${v.one !== false ? " checked" : ""}>اللعب بشاشة واحدة يقرأ السؤال</label><label><input type="checkbox" name="sh_one"${sh.one !== false ? " checked" : ""}>يظهر نص السؤال في اللعب بشاشة واحدة</label></div><small class="note">جوال المدير ما يقرأ أبدًا. تبي صوت بس بدون كتابة؟ فعّل القراءة وشيل ظهور النص من الشاشة (لشاشة العرض من «وين يظهر نص السؤال»).</small></div>`;
 const readVoice = (f) => ({ tv: f.has("rd_tv"), one: f.has("rd_one") });
 const TIMERS = [10, 15, 20, 30, 45, 60, 90, 0];
-const secField = (v, label = "وقت الإجابة بعد ضغط الجرس") => `<div class="fld"><b>${label}</b><div class="secin"><input type="number" name="timer" min="0" max="60" step="1" inputmode="numeric" value="${+v || 0}"><span>ثانية</span></div><div class="quick">${[3, 5, 10, 15, 20, 30, 45, 60].map((n) => `<button type="button" data-a="setsec" data-v="${n}" class="${+v === n ? "on" : ""}">${ar(n)}</button>`).join("")}<button type="button" data-a="setsec" data-v="0" class="${+v ? "" : "on"}">بدون</button></div><small class="note">أي رقم من ٠ إلى ٦٠. المؤقت ما يبدأ مع السؤال، يبدأ أول ما فريق يضغط الجرس (وبدون جرس يبدأ مع السؤال).</small></div>`;
+const secField = (v, label = "وقت الإجابة بعد ضغط الجرس") => `<div class="fld"><b>${label}</b><div class="secin"><input type="number" name="timer" min="0" max="60" step="1" inputmode="numeric" value="${+v || 0}"><span>ثانية</span></div><div class="quick">${[3, 5, 10, 15, 20, 30, 45, 60].map((n) => `<button type="button" data-a="setsec" data-v="${n}" class="${+v === n ? "on" : ""}${n === 5 ? " rec" : ""}">${ar(n)}${n === 5 ? "<i>موصى به</i>" : ""}</button>`).join("")}<button type="button" data-a="setsec" data-v="0" class="${+v ? "" : "on"}">بدون</button></div><small class="note"><b>التوصية: ٥ ثواني</b> — الأنسب للعب. المؤقت يبدأ أول ما فريق يضغط الجرس.</small></div>`;
 const timerSel = (name, val, list = TIMERS) => `<select name="${name}">${list.map((v) => `<option value="${v}"${+val === v ? " selected" : ""}>${v ? ar(v) + " ثانية" : "بلا مؤقت"}</option>`).join("")}</select>`;
 const swatches = (name, val) => `<div class="swatches">${PALETTE.map(([c, n]) => `<label title="${n}" style="--sw:${c}"><input type="radio" name="${name}" value="${c}"${String(val).toLowerCase() === c.toLowerCase() ? " checked" : ""}><i></i></label>`).join("")}<label class="custom" title="لون ثاني"><input type="color" name="${name}_x" value="${esc(val)}"></label></div>`;
 const colorFields = (cols) => `<div class="fld"><b>ألوان الفرق</b><div class="pair colorsel"><div><small>لون الفريق الأول (أعلى↔أسفل)</small>${swatches("c1", cols[0])}</div><div><small>لون الفريق الثاني (يمين↔يسار)</small>${swatches("c2", cols[1])}</div></div>
@@ -876,7 +879,7 @@ function gridQuestionBox(B, who) { // who: local | host
   } else {
     mid = who === "host" || B.hostPlays ? `${answerArea(B, who)}<p class="note" style="margin:0">من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div><button class="btn line sm" data-a="reveal">⟦eye⟧ اكشف الجواب</button>` : `<button class="btn wide" data-a="reveal">⟦eye⟧ كشف الإجابة</button>`;
   }
-  return `${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}${qtext}<div data-timeup></div>${mid}
+  return `${who === "host" ? zoomAll(B) : zoomQ()}${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}${qtext}<div data-timeup></div>${mid}
     <div class="row">${who === "host" && B.voice?.tv !== false ? `<button class="linkbtn" data-a="sayTV">⟦speak⟧ أعد القراءة على الشاشة</button>` : ""}<button class="linkbtn" data-a="other">⟦redo⟧ سؤال جديد</button>${gTimer(c) ? `<button class="linkbtn" data-a="retime">⟦timer⟧ أعد الوقت</button>` : ""}${c.rev && who === "host" ? `<button class="linkbtn" data-a="reveal">⟦eyeoff⟧ أخفِ الجواب</button>` : ""}<button class="linkbtn" data-a="close">إغلاق</button>${flagBtn(c.qi)}</div>`;
 }
 const WIDE_MQ = matchMedia("(min-width: 900px), (min-width: 700px) and (orientation: portrait)");
@@ -992,7 +995,7 @@ function pageGridTV() {
   let modal = "";
   if (c) {
     modal = `<div class="modal tvq"><div class="qbox">
-      ${ansRow(B)}${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}
+      ${zoomQ()}${ansRow(B)}${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}
       ${B.show.tv ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : readsHere(B) ? `<div class="qtext muted">⟦speak⟧ استمعوا للسؤال — حرف «${esc(B.letters[c.cell])}»</div>` : `<div class="qtext muted">سؤال حرف «${esc(B.letters[c.cell])}» — يقرأه مدير اللعبة</div>`}${speakBtn(B)}
       <div data-timeup></div>${c.check ? `<div class="checkres ${c.check.ok ? "good" : "bad"}">${c.check.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"} <span>«${esc(c.check.text)}»</span></div>` : ""}${c.rev ? solTag(c.qi) : ""}${ringCircle(B, true)}
     </div></div>`;
@@ -1396,6 +1399,7 @@ document.addEventListener("click", (e) => {
     case "linkClose": ui.link = false; render(); return;
     case "panel": ui.panel = ui.panel === d.p || !d.p ? null : d.p; render(); if (ui.panel) setTimeout(() => document.querySelector(`#${ui.panel === "names" ? "names" : ui.panel}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); return;
     case "menuClose": ui.menu = null; render(); return;
+    case "qsizeAll": if (S) { S.qsize = Math.max(0.6, Math.min(1.6, Math.round(((S.qsize || 1) + +d.d) * 10) / 10)); G.settings(S, { qsize: S.qsize }); commit(); } return;
     case "qzoom": { const z = Math.max(0.6, Math.min(1.6, Math.round(((ls.get("abjad:qzoom") || 1) + +d.d) * 10) / 10)); ls.set("abjad:qzoom", z); toast("حجم خط السؤال " + ar(Math.round(z * 100)) + "٪"); render(); return; }
     case "setsec": { const fm = el.closest("form"); fm.querySelector('input[name="timer"]').value = d.v; fm.querySelectorAll('[data-a="setsec"]').forEach((b) => b.classList.toggle("on", b === el)); return; }
     case "preset": { const [c1, c2] = d.c.split(","); const f = el.closest("form"); for (const [n, c] of [["c1", c1], ["c2", c2]]) { const r = f.querySelector(`input[name="${n}"][value="${c}"]`); if (r) r.checked = true; f.querySelector(`input[name="${n}_x"]`).value = c.toLowerCase(); ui.custom = { ...(ui.custom || {}), [n]: false }; } applyColors([c1, c2]); return; }
