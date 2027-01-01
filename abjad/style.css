@@ -447,6 +447,11 @@ button,a{touch-action:manipulation}
 .hx .in{transition:fill .15s}
 .hx.route,.hx.start{will-change:transform}
 .phoneBell,.ringc .disc{will-change:transform}
+/* حدود نحيفة جدًا أغمق تكّة من لون الفريق، للأطراف والخلايا الملونة */
+.band1{stroke:var(--e1);stroke-width:1.1;stroke-linejoin:round;paint-order:stroke}
+.band2{stroke:var(--e2);stroke-width:1.1;stroke-linejoin:round;paint-order:stroke}
+.hx.o1 .rim{stroke:var(--e1);stroke-width:1.1;stroke-linejoin:round}
+.hx.o2 .rim{stroke:var(--e2);stroke-width:1.1;stroke-linejoin:round}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}

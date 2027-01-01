@@ -115,6 +115,7 @@ function applyColors(cols) {
     st.setProperty(`--t${i + 1}`, light ? "#10215e" : "#ffffff"); // لون الكتابة فوق لون الفريق
     st.setProperty(`--k${i + 1}`, c); // كتابة الفريق بنفس لونه بالضبط
     st.setProperty(`--d${i + 1}`, shade(c, 0.35)); // ظل أغمق للحدود والظلال
+    st.setProperty(`--e${i + 1}`, shade(c, 0.14)); // حد نحيف أغمق تكّة من اللون
   });
 }
 
@@ -501,11 +502,23 @@ function boardGeom(B) {
   const last = N - 1, top = [V(0, 5)], bot = [V(last * N, 4)], L = [], R = [];
   for (let c = 0; c < N; c++) { top.push(V(c, 0)); if (c < last) top.push(X(V(c, 0), V(c, 1), V(c + 1, 5), V(c + 1, 0))); else top.push(V(c, 1)); }
   for (let c = 0; c < N; c++) { const i = last * N + c; bot.push(V(i, 3)); if (c < last) bot.push(X(V(i, 3), V(i, 2), V(i + 1, 4), V(i + 1, 3))); else bot.push(V(i, 2)); }
-  for (let r = 0; r < N; r++) {
-    const a = r * N, b = r * N + last;
-    L.push(V(a, 5), V(a, 4)); R.push(V(b, 1), V(b, 2));
-    if (r < last) { L.push(X(V(a, 4), V(a, 3), V(a + N, 0), V(a + N, 5))); R.push(X(V(b, 2), V(b, 3), V(b + N, 0), V(b + N, 1))); }
-  }
+  // الجوانب: عند التقاء الصفين الحافة تمشي مع الضلع العمودي للصف اللي داخل، والضلع المائل للصف اللي بارز (بدون درجات)
+  const yOn = (p, q, x) => p[1] + ((x - p[0]) * (q[1] - p[1])) / (q[0] - p[0]);
+  const side = (col, up, low, tip, topK) => { // up/low: رأس الضلع العمودي فوق وتحت، tip: رأس تحت الخلية، topK: رأس فوقها
+    const out = [];
+    for (let r = 0; r < N; r++) {
+      const i = r * N + col, U = V(i, up), D = V(i, low);
+      if (r > 0 && out.skipUp) { out.skipUp = false; } else out.push(U);
+      out.push(D);
+      if (r < last) {
+        const j = i + N, U2 = V(j, up), inward = col === 0 ? U2[0] > D[0] : U2[0] < D[0];
+        if (inward) { out.pop(); out.push(D, [U2[0], yOn(D, V(i, tip), U2[0])]); out.skipUp = true; } // الصف الجاي داخل
+        else { out.pop(); out.push([D[0], yOn(V(j, topK), U2, D[0])]); } // الصف الجاي بارز
+      }
+    }
+    return out;
+  };
+  L.push(...side(0, 5, 4, 3, 0)); R.push(...side(last, 1, 2, 3, 0));
   const clampP = (p) => [Math.max(band, Math.min(base.VW - band, p[0])), Math.max(band, Math.min(base.VH - band, p[1]))]; // ما يطلع عن سماكة الطرف
   return { ...base, top: top.map(clampP), bot: bot.map(clampP), L: L.map(clampP), R: R.map(clampP) };
 }
