@@ -440,6 +440,13 @@ button,a{touch-action:manipulation}
 .hx.start .rim{fill:var(--c2)}
 .hx.start .in{fill:#f4f9dc}
 .hx.start{animation:pulse .9s infinite alternate}
+/* سلاسة: بدون فلاتر ثقيلة (تبطّئ الآيباد) */
+.frame svg{filter:none!important}
+.frame{box-shadow:0 12px 30px #0b1f7a1f}
+.modal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#0a1a5ccc}
+.hx .in{transition:fill .15s}
+.hx.route,.hx.start{will-change:transform}
+.phoneBell,.ringc .disc{will-change:transform}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}
