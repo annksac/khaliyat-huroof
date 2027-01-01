@@ -5,7 +5,7 @@
 import { Q, CATS, TYPES } from "./questions.js?v=2";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
-const APP_V = 36; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+const APP_V = 37; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
 fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
   if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
     sessionStorage.setItem("abjad:upd", String(j.v));
@@ -262,22 +262,29 @@ function pickMany(n, cats) {
   return out;
 }
 // مقارنة الجواب المكتوب بالجواب الصحيح (يتسامح مع الهمزات والتاء المربوطة و«ال» وحرف غلط)
-const HON = /(عليه|عليها|عليهم) السلام|صلي الله عليه وسلم|رضي الله (عنه|عنها|عنهم)|رحمه الله|تعالي|\(.*?\)/g;
-function clean(s) { return norm(s).replace(/\bابن\b/g, "بن").replace(HON, " ").replace(/[^\u0621-\u064Aa-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w)).join(" "); }
-function lev(a, b) { const m = a.length, n = b.length; if (!m) return n; if (!n) return m; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c; } return p[n]; }
-// يتسامح مع الهمزات والتاء المربوطة والألف المقصورة و«ال» والمسافات، ويقبل غلطة أو غلطتين حسب طول الكلمة
-const tolFor = (n) => (n <= 3 ? 0 : n <= 6 ? 1 : n <= 10 ? 2 : 3);
-const near = (a, b) => a === b || lev(a, b) <= tolFor(Math.max(a.length, b.length));
+// تصحيح الجواب: المسموح بس
+//  • ه مكان ة أو العكس
+//  • أشكال الألف مكان بعض: ا أ إ آ ٱ ى ء
+//  • الفراغات والنقاط والشرطات وعلامات الترقيم والتشكيل ما لها اعتبار (وين ما جت)
+// أي حرف ثاني غلط = الجواب غلط، حتى لو باقي الكلمة صح
+const ansNorm = (s) => String(s)
+  .replace(/[\u064B-\u065F\u0640\u0670]/g, "") // التشكيل والتطويل
+  .replace(/[أإآٱىء]/g, "ا").replace(/ة/g, "ه")
+  .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+  .toLowerCase();
+const HON = /(عليه|عليها|عليهم) السلام|صلي الله عليه وسلم|صلى الله عليه وسلم|ﷺ|رضي الله (عنه|عنها|عنهم)|رحمه الله|تعالى|تعالي|\(.*?\)/g;
+// كلمات الجواب بعد التنظيف: نشيل الألقاب («عليه السلام»…) و«ال» التعريف، و«ابن» = «بن»
+const ansWords = (s) => ansNorm(String(s).replace(HON, " ")).split(/[^\u0621-\u064Aa-z0-9]+/).filter(Boolean).map((w) => (w === "ابن" ? "بن" : w.length > 3 && w.startsWith("ال") ? w.slice(2) : w));
 function matches(text, qi) {
-  const t = clean(text); if (!t) return false;
-  const q = Q[qi], tn = t.replace(/ /g, ""), tw = t.split(" ");
-  const parts = [q[2], ...(q[6] || []), ...q[2].split(/[–\-/\n،,:]| أو /)].map(clean).filter((p) => p && p.length > 1);
-  return parts.some((p) => {
-    const pn = p.replace(/ /g, ""), pw = p.split(" ");
-    if (near(pn, tn)) return true; // نفس الجواب بمسافات مختلفة أو غلطة إملائية
-    const main = pw.filter((w) => w.length > 2 && !["بن", "ابن", "ابو", "ام", "من", "في", "علي"].includes(w));
-    if (main.length && main.join("").length >= 4 && tw.length <= pw.length + 1 && main.every((w) => tw.some((x) => near(w, x)))) return true; // كل كلمات الجواب موجودة (ولو زاد كلمة مثل «سورة»)
-    return tn.length >= 3 && pw.length <= 3 && near(pw[0], tn); // اسم أول قبل لقب أو وصف قصير
+  const tw = ansWords(text), tn = tw.join(""); if (!tn) return false;
+  const q = Q[qi];
+  const parts = [q[2], ...(q[6] || []), ...q[2].split(/[–\-/\n،,:]| أو /)].map(ansWords).filter((p) => p.join("").length > 1);
+  return parts.some((pw) => {
+    const pn = pw.join("");
+    if (pn === tn) return true; // نفس الجواب (الفراغات والترقيم ما تفرق)
+    const main = pw.filter((w) => w.length > 2 && !["بن", "ابو", "ام", "من", "في", "علي"].includes(w));
+    if (main.length && main.join("").length >= 4 && tw.length <= pw.length + 1 && main.every((w) => tw.includes(w))) return true; // كل كلمات الجواب موجودة بنفس حروفها (ولو زاد كلمة مثل «سورة»)
+    return tn.length >= 3 && pw.length > 1 && pw.length <= 3 && pw[0] === tn; // الاسم الأول قبل لقب أو وصف قصير
   });
 }
 
