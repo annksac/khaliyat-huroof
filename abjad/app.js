@@ -145,12 +145,24 @@ function unlockAudio() {
     AC ??= new AudioContext(); AC.resume?.();
     const b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0);
   } catch { /* */ }
+  try { if (QA && !unlockAudio.qa) { QA.src = SILENT; const p = QA.play(); unlockAudio.qa = true; p?.catch?.(() => { unlockAudio.qa = false; }); } } catch { /* */ }
   try { if ("speechSynthesis" in window && !unlockAudio.tts) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); unlockAudio.tts = true; } } catch { /* */ }
   setTimeout(() => { if (document.querySelector(".sndgate") && audioOn()) render(); }, 300);
 }
-["pointerup", "touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (!audioOn() || !unlockAudio.tts) unlockAudio(); }, { passive: true }));
+["pointerup", "touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, () => { if (!audioOn() || !unlockAudio.tts || !unlockAudio.qa) unlockAudio(); }, { passive: true }));
 
 // ── القارئ الصوتي للسؤال (شاشة العرض واللعب بشاشة واحدة فقط، جوال المدير ما يقرأ) ──
+// صوت أبجد المسجّل: كل سؤال له ملف صوت جاهز، يشتغل بنفس الوضوح على أي جهاز بدون أي إعداد
+const QA = typeof Audio !== "undefined" ? new Audio() : null;
+if (QA) { QA.preload = "auto"; QA.setAttribute("playsinline", ""); }
+const SILENT = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMQAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAACAAAA/oAR0dHR0dHR0dHR0dHYmJiYmJiYmJiYmJifHx8fHx8fHx8fHx8fJaWlpaWlpaWlpaWlrGxsbGxsbGxsbGxsbHLy8vLy8vLy8vLy8vl5eXl5eXl5eXl5eXl////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQC1AAAAAAAAAP6yysejgAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==";
+const useRec = () => !ls.get("abjad:voice") || ls.get("abjad:voice") === "rec";
+function playQ(qi, force) { // نشغّل ملف السؤال، ولو ما اشتغل نرجع لصوت الجهاز
+  if (muted && !force) return;
+  if (!QA || !useRec()) return TTS.say(Q[qi][1], force);
+  try { TTS.stop(); QA.pause(); QA.src = `audio/${Q[qi][5]}.mp3`; QA.currentTime = 0; const p = QA.play(); if (p?.catch) p.catch(() => TTS.say(Q[qi][1], force)); QA.onerror = () => TTS.say(Q[qi][1], force); } catch { TTS.say(Q[qi][1], force); }
+}
+const stopQ = () => { try { QA?.pause(); } catch { /* */ } TTS.stop(); };
 const TTS = {
   ok: "speechSynthesis" in window, voice: null,
   list() { return this.ok ? speechSynthesis.getVoices().filter((v) => /^ar/i.test(v.lang)) : []; },
@@ -190,11 +202,11 @@ let spokeKey = "", sayKey = null;
 function speakCheck(X) {
   const c = X?.mode === "grid" ? X.cur : null;
   if (sayKey === null) sayKey = X?.sayReq || ""; // ما نقرأ طلبات قديمة أول ما تفتح الصفحة
-  if (X?.sayReq && X.sayReq !== sayKey) { sayKey = X.sayReq; if (c && readsHere(X)) { spokeKey = `${X.id}:${c.cell}:${c.qi}:${c.t0}`; TTS.say(Q[c.qi][1]); return; } } // المدير طلب إعادة القراءة
-  if (!c) { if (spokeKey) { spokeKey = ""; TTS.stop(); } return; }
+  if (X?.sayReq && X.sayReq !== sayKey) { sayKey = X.sayReq; if (c && readsHere(X)) { spokeKey = `${X.id}:${c.cell}:${c.qi}:${c.t0}`; playQ(c.qi); return; } } // المدير طلب إعادة القراءة
+  if (!c) { if (spokeKey) { spokeKey = ""; stopQ(); } return; }
   const k = `${X.id}:${c.cell}:${c.qi}:${c.t0}`;
   if (k === spokeKey) return;
-  spokeKey = k; if (readsHere(X)) setTimeout(() => TTS.say(Q[c.qi][1]), 250);
+  spokeKey = k; if (readsHere(X)) setTimeout(() => playQ(c.qi), 250); else stopQ();
 }
 const speakBtn = (X) => (readsHere(X) && TTS.ok ? `<button class="linkbtn" data-a="speakQ">⟦speak⟧ أعد قراءة السؤال</button>` : "");
 
@@ -705,11 +717,13 @@ function ansRow(B) { // وقت السؤال: مستطيلين فوق
 }
 function voicesModal() { // اختيار صوت القارئ لهذا الجهاز
   if (!ui.voices) return "";
-  const vs = TTS.list().slice().sort((a, b) => TTS.score(b) - TTS.score(a)), cur = TTS.voice?.name, rate = +(ls.get("abjad:rate") || 0.95);
+  const vs = TTS.list().slice().sort((a, b) => TTS.score(b) - TTS.score(a)), cur = useRec() ? "rec" : TTS.voice?.name, rate = +(ls.get("abjad:rate") || 0.95);
   const good = (v) => /natural|online|neural|premium|enhanced|siri/i.test(v.name);
   return `<div class="modal" data-a="voicesClose"><div class="qbox" data-stop><h3>⟦speak⟧ صوت القارئ في هذا الجهاز</h3>
+    <div class="vlist"><button class="vitem${cur === "rec" ? " on" : ""}" data-a="voicePick" data-v="rec"><b>صوت أبجد المسجّل</b><small>واضح ويشتغل بنفس الشكل على كل الأجهزة · مستحسن</small></button></div>
+    <p class="note" style="margin:0">أو صوت من أصوات هذا الجهاز:</p>
     ${vs.length ? `<div class="vlist">${vs.map((v) => `<button class="vitem${v.name === cur ? " on" : ""}" data-a="voicePick" data-v="${esc(v.name)}"><b>${esc(v.name)}</b><small>${esc(v.lang)}${good(v) ? " · صوت طبيعي" : ""}</small></button>`).join("")}</div>` : `<p class="note">ما لقينا صوت عربي في هذا الجهاز.</p>`}
-    <div class="fld"><b>سرعة القراءة</b><div class="secin"><input type="range" min="0.7" max="1.2" step="0.05" value="${rate}" id="rateIn"><span id="rateOut">${ar(Math.round(rate * 100))}٪</span></div></div>
+    <div class="fld"${cur === "rec" ? ' style="display:none"' : ""}><b>سرعة القراءة</b><div class="secin"><input type="range" min="0.7" max="1.2" step="0.05" value="${rate}" id="rateIn"><span id="rateOut">${ar(Math.round(rate * 100))}٪</span></div></div>
     <button class="btn" data-a="voiceTest">⟦vol⟧ جرّب الصوت</button>
     <div class="vtips"><b>تبي صوت أوضح؟</b>
       <p>لابتوب ويندوز: افتح الموقع بمتصفح Microsoft Edge، فيه أصوات طبيعية مجانية (Hamed وZariyah).</p>
@@ -1358,13 +1372,13 @@ document.addEventListener("click", (e) => {
     case "full": fullscreen(); return;
     case "voices": ui.voices = true; TTS.pick(); render(); return;
     case "voicesClose": ui.voices = false; render(); return;
-    case "voicePick": ls.set("abjad:voice", d.v); TTS.pick(); TTS.say("هذا صوت القارئ. ما عاصمة المملكة العربية السعودية؟", true); render(); return;
-    case "voiceTest": { const X = role === "tv" ? V : S; TTS.say(X?.cur ? Q[X.cur.qi][1] : "هذا صوت القارئ. ما عاصمة المملكة العربية السعودية؟", true); return; }
+    case "voicePick": ls.set("abjad:voice", d.v); TTS.pick(); { const X = role === "tv" ? V : S; playQ(X?.cur ? X.cur.qi : 0, true); } render(); return;
+    case "voiceTest": { const X = role === "tv" ? V : S; playQ(X?.cur ? X.cur.qi : 0, true); return; }
     case "logOpen": ui.log = +d.t; render(); return;
     case "logClose": ui.log = null; render(); return;
     case "sayTV": if (S?.cur) { S.sayReq = rid(); commit(); toast("شاشة العرض تعيد قراءة السؤال"); } return;
     case "sndOn": unlockAudio(); beep(660, 0.15); setTimeout(render, 350); return;
-    case "speakQ": { const X = role === "tv" ? V : S; if (X?.cur) TTS.say(Q[X.cur.qi][1]); return; }
+    case "speakQ": { const X = role === "tv" ? V : S; if (X?.cur) playQ(X.cur.qi, true); return; }
     case "frameSwap": {
       const B = role === "tv" ? V : S; if (!B || B.mode !== "grid") return;
       const nf = frameOf(B) === "zig" ? "box" : "zig", name = nf === "zig" ? "الإطار المتصل بالخلايا" : "الإطار المستقيم";

@@ -617,3 +617,5 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .vitem.on{border-color:var(--blue);background:#eef1ff}.vitem.on b{color:var(--blue)}
 .vtips{text-align:right;background:#f7f8fc;border:1px solid var(--line);padding:10px 14px;display:grid;gap:4px}
 .vtips b{font-size:15px}.vtips p{margin:0;font-size:13px;color:var(--muted);line-height:1.7}
+/* سداسي الحرف بأعلى السؤال: بنسبة السداسي الصحيحة بدل ما يكون ممطوط */
+.qhead .lt{padding:0!important;width:clamp(58px,4.6vw,92px);aspect-ratio:.866;height:auto;display:grid;place-items:center;line-height:1;font-size:clamp(28px,2.4vw,46px);flex:none}
