@@ -198,7 +198,6 @@ button.team{cursor:pointer}
 .timeup{font-weight:900}
 .btn.ring{min-height:76px;font-size:22px}
 .judgebox{border:2px dashed var(--line);border-radius:16px;padding:12px;display:grid;gap:10px}
-.judgebox.over{border-color:var(--red);background:#fff6f7;animation:shake .5s}
 .judgebox p{font-size:18px}
 
 /* دائرة الجرس */
@@ -210,7 +209,6 @@ button.team{cursor:pointer}
 .ringc.on .disc{animation:ringpop .45s ease both}
 .ringc.on.t1 .disc{background:var(--c1);color:var(--t1);box-shadow:0 0 0 4px var(--c1),0 0 40px var(--c1)}
 .ringc.on.t2 .disc{background:var(--c2);color:var(--t2);box-shadow:0 0 0 4px var(--c2),0 0 40px var(--c2)}
-.ringc.on.soft .disc{animation:none;box-shadow:0 0 0 3px #dfe4f6}
 .ringc.on .disc svg{animation:wiggle .5s ease 2}
 .ringc b{font-size:24px}.ringc.on.t1 b{color:var(--k1)}.ringc.on.t2 b{color:var(--k2)}
 .ringc small{color:var(--muted);font-weight:700}
@@ -334,9 +332,6 @@ svg.ic{width:1.2em;height:1.2em;flex-shrink:0;stroke-width:2.1}
 .linkbtn svg.ic,.flag svg.ic{width:1.05em;height:1.05em}
 .facts span{display:inline-flex;align-items:center;gap:7px;font-weight:400}
 .facts svg.ic{color:var(--lime)}
-.choice .icbox{width:62px;height:70px;display:grid;place-items:center;background:#eef1ff;color:var(--blue);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-.choice .icbox svg.ic{width:30px;height:30px}
-.choice:hover .icbox{background:var(--blue);color:white}
 .choice .go svg.ic{width:22px;height:22px}
 /* بطاقات الفرق: حواف حادة وشريط بلون الفريق */
 .team{border-radius:0;border:1.5px solid var(--line);border-top:7px solid var(--c1);box-shadow:0 8px 24px #0b1f7a12}
@@ -579,7 +574,6 @@ button.bellx:active .disc{transform:scale(.92)}
 .flash{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;width:max-content;flex-wrap:wrap;justify-content:center;text-align:center;background:white;border:2px solid var(--line);box-shadow:0 14px 40px #0b1f7a33;padding:12px 20px;font-size:clamp(16px,1.6vw,26px);font-weight:800;display:flex;gap:8px;align-items:center;max-width:94vw;animation:rise .25s}
 .flash.good{border-color:#2e9d4a;color:#1f7a35}.flash.bad{border-color:#d33;color:#c0262d}
 .flash span{color:var(--ink)}
-.lockmsg{display:flex;gap:6px;align-items:center;justify-content:center;font-weight:700}
 .bellpage .checkform{margin-top:6px}
 
 @media(max-width:700px){.flash{top:72px;font-size:15px;padding:10px 14px}}

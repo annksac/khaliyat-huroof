@@ -2,10 +2,10 @@
 /* أبجد — أربع تحديات (الحروف، سرعة البديهة، المجالس، تحدي اليوم) + بنك الأسئلة.
    الربط بين الأجهزة بالباركود عبر وسيط MQTT عام، بدون سيرفر وبدون تسجيل دخول.
    حالة اللعبة كاملة محفوظة عند الوسيط (retained)، فأي جهاز يفتح رابط «مدير اللعبة» يكمل من نفس المكان. */
-import { Q, CATS, TYPES } from "./questions.js?v=2";
+import { Q, CATS, TYPES } from "./questions.js?v=3";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
-const APP_V = 39; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+const APP_V = 40; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
 fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
   if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
     sessionStorage.setItem("abjad:upd", String(j.v));
@@ -120,12 +120,9 @@ const untok = (h) => String(h).replace(/⟦[a-z]+⟧\s?/g, "");
 
 // ── ألوان الفرق ─────────────────────────────────────────────────────────
 const hexRgb = (h) => { const n = parseInt(String(h).replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const lum = (h) => { const [r, g, b] = hexRgb(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
 const relLum = (h) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const [r, g, b] = hexRgb(h); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 const onColor = (h) => (1.05 / (relLum(h) + 0.05) >= 2.2 ? "#ffffff" : "#111111");
 const shade = (h, k) => "#" + hexRgb(h).map((v) => Math.round(v * (1 - k)).toString(16).padStart(2, "0")).join("");
-const cname = (c) => PALETTE.find((p) => p[0].toLowerCase() === String(c).toLowerCase())?.[1] || "";
-const teamWord = (cols, t) => (cname(cols?.[t]) ? "الفريق " + cname(cols[t]) : t ? "الفريق الثاني" : "الفريق الأول");
 function applyColors(cols) {
   cols = cols && cols.length === 2 ? cols : DEFC;
   const st = document.documentElement.style;
@@ -156,7 +153,7 @@ function unlockAudio() {
     AC ??= new AudioContext(); AC.resume?.();
     const b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0);
   } catch { /* */ }
-  try { if (QA && !unlockAudio.qa) { QA.src = SILENT; const p = QA.play(); unlockAudio.qa = true; p?.catch?.(() => { unlockAudio.qa = false; }); } } catch { /* */ }
+  try { if (QA && !unlockAudio.qa && !QA.paused) unlockAudio.qa = true; if (QA && !unlockAudio.qa) { QA.src = SILENT; const p = QA.play(); unlockAudio.qa = true; p?.catch?.(() => { unlockAudio.qa = false; }); } } catch { /* */ }
   try { if ("speechSynthesis" in window && !unlockAudio.tts) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); unlockAudio.tts = true; } } catch { /* */ }
   setTimeout(() => { if (document.querySelector(".sndgate") && audioOn()) render(); }, 300);
 }
@@ -176,16 +173,17 @@ function playQ(qi, force, onEnd) { // نشغّل ملف السؤال، ولو م
   const safe = (ms) => { clearTimeout(endT); if (onEnd) endT = setTimeout(fin, ms); }; // احتياط لو الصوت ما اشتغل ولا بلّغ
   if (muted && !force) return fin();
   safe(Math.min(40000, Math.max(7000, String(Q[qi][1]).length * 120 + 3000)));
-  const tts = () => TTS.say(Q[qi][1], force, fin);
+  const alive = () => my === playSeq && !done; // انقطعت القراءة (ضغط جرس أو سؤال ثاني)؟ ما نكمل ولا نرجع لصوت الجهاز
+  const tts = () => { if (alive()) TTS.say(Q[qi][1], force, fin, alive); };
   if (!QA || !useRec()) return tts();
   try {
     TTS.stop(); QA.pause(); QA.src = `audio/${Q[qi][5]}.mp3`; QA.currentTime = 0;
     QA.onended = fin; QA.onerror = () => { QA.onerror = null; tts(); };
-    QA.onplaying = () => { if (isFinite(QA.duration) && QA.duration > 0) safe((QA.duration - QA.currentTime) * 1000 + 2500); };
+    QA.onplaying = () => { if (!alive()) return QA.pause(); if (isFinite(QA.duration) && QA.duration > 0) safe((QA.duration - QA.currentTime) * 1000 + 2500); };
     const p = QA.play(); if (p?.catch) p.catch(tts);
   } catch { tts(); }
 }
-const stopQ = () => { playSeq++; clearTimeout(endT); try { QA?.pause(); } catch { /* */ } TTS.stop(); }; // يقطع القراءة (وما تنحسب إنها خلصت)
+const stopQ = () => { playSeq++; clearTimeout(endT); try { if (QA) { QA.onended = QA.onerror = null; QA.pause(); } } catch { /* */ } TTS.stop(); }; // يقطع القراءة (وما تنحسب إنها خلصت)
 const TTS = {
   ok: "speechSynthesis" in window, voice: null,
   list() { return this.ok ? speechSynthesis.getVoices().filter((v) => /^ar/i.test(v.lang)) : []; },
@@ -208,27 +206,34 @@ const TTS = {
     for (let p of parts) { while (p.length > 140) { const k = p.lastIndexOf(" ", 110) > 40 ? p.lastIndexOf(" ", 110) : 110; out.push(p.slice(0, k)); p = p.slice(k).trim(); } if (p) out.push(p); }
     return out;
   },
-  say(text, force, onEnd) {
+  say(text, force, onEnd, alive = () => true) { // جملة جملة: لو انقطعت القراءة ما تكمل الجمل الباقية
     if (!this.ok || (muted && !force)) return onEnd?.();
     try {
       speechSynthesis.cancel(); this.pick();
-      const rate = +(ls.get("abjad:rate") || 0.95), parts = this.prep(text);
-      if (!parts.length) return onEnd?.();
-      parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p); try { if (this.voice) u.voice = this.voice; } catch { /* */ } u.lang = this.voice?.lang || "ar-SA"; u.rate = rate; u.pitch = 1; u.volume = 1; if (i === parts.length - 1 && onEnd) { u.onend = onEnd; u.onerror = onEnd; } speechSynthesis.speak(u); });
+      const rate = +(ls.get("abjad:rate") || 0.95), parts = this.prep(text); let i = 0;
+      const next = () => {
+        if (!alive()) return;
+        if (i >= parts.length) return onEnd?.();
+        const u = new SpeechSynthesisUtterance(parts[i++]); try { if (this.voice) u.voice = this.voice; } catch { /* */ }
+        u.lang = this.voice?.lang || "ar-SA"; u.rate = rate; u.pitch = 1; u.volume = 1;
+        u.onstart = () => { if (!alive()) speechSynthesis.cancel(); };
+        u.onend = next; u.onerror = (e) => { if (!/interrupt|cancel/.test(e?.error || "")) next(); };
+        speechSynthesis.speak(u);
+      };
+      next();
     } catch { onEnd?.(); }
   },
-  stop() { try { if (this.ok) speechSynthesis.cancel(); } catch { /* */ } },
+  stop() { try { if (this.ok) { speechSynthesis.cancel(); setTimeout(() => speechSynthesis.cancel(), 60); } } catch { /* */ } }, // مرتين: سفاري أحيانًا ما يوقف من أول مرة
 };
 if (TTS.ok) { TTS.pick(); speechSynthesis.onvoiceschanged = () => { TTS.pick(); if (ui.voices) render(); }; }
 const readsHere = (X) => X?.mode === "grid" && ((isTV && X.voice?.tv !== false) || (role === "local" && X.voice?.one !== false)); // هذا الجهاز يقرأ السؤال؟ (مفعّل افتراضيًا)
-const showsHere = (X) => (isTV ? X.show?.tv : role === "local" ? X.show?.one !== false : true);
 let spokeKey = "", sayKey = null, readEnd = "";
 const markRead = (k) => () => { if (readEnd !== k) { readEnd = k; render(); } };
 const curKey = (X, c) => `${X.id}:${c.cell}:${c.qi}:${c.t0}`;
 const showAfter = (X) => isTV && X?.show?.tv && X.voice?.after && readsHere(X); // «يقرأ ثم يعرض»
 // أحد ضغط الجرس والقارئ ما خلّص: ينقطع الصوت ويختفي السؤال لين يخلص دور الفريق، بعدها يظهر ويتقرأ من أوله
 let cut = null, cutDone = "";
-const ringKey = (c) => (c?.ring && !c.ring.pass ? `${c.ring.team}:${c.ring.t0}` : "");
+const ringKey = (c) => (c?.ring && !c.ring.pass ? `${c.ring.team}:${c.ring.at}` : "");
 const isCut = (X, c) => !!(cut && c && !c.rev && cut.k === curKey(X, c));
 const textNow = (X, c) => !isCut(X, c) && (!showAfter(X) || c.rev || readEnd === curKey(X, c) || cutDone === curKey(X, c));
 const cutMsg = (X, c) => `<div class="qtext muted cutq">⟦bell⟧ وقف القارئ — السؤال يرجع بعد دور فريق ${esc(X.names[cut?.team ?? c.ring?.team ?? 0])}</div>`;
@@ -409,7 +414,7 @@ function autoTick() {
       if (!ok) return;
       if (!S.autoNext) { S.autoNext = { cell: midCell(S.size), at: now + 5000 }; commit(); return; } // أول سؤال من الوسط بعد ٥ ثواني
     }
-    if (S.autoNext && now >= S.autoNext.at) { const i = S.autoNext.cell; S.autoNext = null; if (!S.owner[i]) { G.open(S, i); if (S.cur) S.cur.by = S.picker || 0; } commit(); return; }
+    if (S.autoNext && now >= Math.max(S.autoNext.at, (ui.ansUntil || 0) + 2000)) { const i = S.autoNext.cell; S.autoNext = null; if (!S.owner[i]) { G.open(S, i); if (S.cur) S.cur.by = S.picker || 0; } commit(); return; } // السؤال الجاي بعد نافذة الجواب (٥ ثواني) بثانيتين
     if (!S.autoNext && S.started !== false && S.pickerId && now - bootAt > 12000) { // اللي جاوب صح طلع من الصفحة → الاختيار ينتقل لواحد من فريقه (السؤال ما يبدأ لين أحد يختار ويأكد)
       const seen = bellSeen[S.picker || 0], alive = (id) => seen[id] && now - seen[id].at < 12000;
       if (!alive(S.pickerId)) {
@@ -435,7 +440,7 @@ const G = {
     X.showAns = { id: rid(), qi: X.cur.qi, t, L: X.letters[X.cur.cell], at: Date.now(), f: fl }; // الجواب يظهر ٥ ثواني بعد كل حكم
     if (t >= 0) { X.owner[X.cur.cell] = t + 1; X.turn = t; X.score[t]++; } else X.turn = 1 - X.turn;
     if (X.auto) { // اللي جاوب صح (بنفسه) يختار الحرف الجاي
-      X.picker = t >= 0 ? t : 1 - (X.picker || 0); X.autoNext = null; X.pickSince = Date.now();
+      X.picker = t >= 0 ? t : 1 - (X.picker || 0); X.autoNext = null;
       X.pickerId = t >= 0 && fl && X.flash?.by ? X.flash.by : null; X.pickerName = t >= 0 && fl ? fl.name || bellSeen[t][X.flash?.by]?.name || "" : "";
     }
     X.cur = null; checkWin(X);
@@ -491,7 +496,7 @@ const G = {
   skip(X) { // الفريقين ما يعرفون: نعرض الجواب ثم سؤال جديد لنفس الحرف
     const c = X.cur; if (!c) return; snap(X);
     X.showAns = { id: rid(), qi: c.qi, t: -1, L: X.letters[c.cell], at: Date.now(), f: null, gave: true };
-    X.autoNext = { cell: c.cell, at: Date.now() + ANS_MS + 1500, same: true }; X.pickSince = Date.now();
+    X.autoNext = { cell: c.cell, at: Date.now() + ANS_MS + 2000, same: true };
     X.cur = null; beep(330);
   },
   nobody(X) { const c = X.cur; if (!c) return; if (c.ring) c.tried.push(c.ring.team); c.ring = null; c.rev = true; c.frozen = c.frozen ?? remain(c); },
@@ -689,7 +694,7 @@ function onAction(m) {
   if (m.t === "pick" && S.mode === "grid") { // فريق الدور اختار الحرف الجاي من جواله
     const t = m.team ? 1 : 0, i = +m.cell;
     if (!canPick(S, t, m.id) || !(i >= 0 && i < S.owner.length) || S.owner[i]) return;
-    S.autoNext = { cell: i, at: Math.max(Date.now() + 2500, (S.showAns?.at || 0) + ANS_MS + 600) };
+    S.autoNext = { cell: i, at: Math.max(Date.now() + 2500, (S.showAns?.at || 0) + ANS_MS + 2000) };
     toast(`فريق ${S.names[t]} اختار حرف «${S.letters[i]}»`); beep(660, 0.15); commit(); return;
   }
   if (m.t === "ganswer" && S.mode === "grid") { // جواب مكتوب من جوال جرس
@@ -1695,7 +1700,7 @@ document.addEventListener("submit", (e) => {
     const cats = f.getAll("cat").map(Number), p = readGrid(f);
     const o = { frame: f.get("frame") === "zig" ? "zig" : "box", qsize: +f.get("qsize") || 1, timer: Math.max(0, Math.min(60, Math.round(+f.get("timer") || 0))), bells: f.has("bells"), hostPlays: f.has("hostPlays"), cats: cats.length ? cats : S.cats, colors: p.colors };
     o.show = role === "host" ? { ...readShow(f), ...(AUTO ? { ctl: S.show.ctl, bell: S.show.bell } : {}) } : { ...S.show, one: f.has("sh_one") }; o.voice = readVoice(f);
-    if (role === "host") { o.auto = f.has("auto"); if (o.auto) o.bells = true; if (o.auto && !S.auto) { o.bells = true; o.picker = S.turn || 0; o.pickSince = Date.now(); o.autoNext = null; } }
+    if (role === "host") { o.auto = f.has("auto"); if (o.auto) o.bells = true; if (o.auto && !S.auto) { o.bells = true; o.picker = S.turn || 0; o.autoNext = null; } }
     const newSize = +f.get("size") || S.size;
     if (newSize !== S.size && S.owner.some(Boolean) && !S.win && !confirm("تغيير الحجم يمسح اللوحة الحالية ويبدأ جولة جديدة. تكمل؟")) return;
     G.settings(S, o); G.names(S, String(f.get("a") || "").trim(), String(f.get("b") || "").trim());

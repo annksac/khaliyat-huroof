@@ -9,14 +9,15 @@
 <title>أبجد | أسئلة الحروف</title>
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="style.css?v=41">
 </head>
 <body>
 <div id="app"><p style="text-align:center;padding:40px;font-family:sans-serif">جاري التحميل…</p></div>
 <div id="toast"></div>
 <div id="net"></div>
-<script src="qr.js"></script>
-<script src="mqtt.min.js"></script>
-<script type="module" src="app.js?v=39"></script>
+<link rel="modulepreload" href="questions.js?v=3">
+<script src="qr.js" defer></script>
+<script src="mqtt.min.js" defer></script>
+<script type="module" src="app.js?v=40"></script>
 </body>
 </html>
