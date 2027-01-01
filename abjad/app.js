@@ -8,8 +8,10 @@ import { Q, CATS, TYPES } from "./questions.js?v=2";
 const qs = new URLSearchParams(location.search);
 const BROKER = qs.get("broker") || "wss://broker.emqx.io:8084/mqtt";
 const room = (qs.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
-const role = !room ? "local" : qs.get("tv") === "1" ? "tv" : qs.has("bell") ? "bell" : qs.get("p") === "1" ? "player" : "host";
+const AUTO = !!room && qs.get("tv") === "1" && qs.get("auto") === "1"; // النمط التلقائي: شاشة العرض نفسها تدير اللعبة (بدون مدير)
+const role = !room ? "local" : AUTO ? "host" : qs.get("tv") === "1" ? "tv" : qs.has("bell") ? "bell" : qs.get("p") === "1" ? "player" : "host";
 const urlMode = ["grid", "room", "speed"].includes(qs.get("m")) ? qs.get("m") : "grid";
+const isTV = role === "tv" || AUTO; // الجهاز يعرض اللعبة كشاشة عرض
 const bellTeam = qs.get("bell") === "1" ? 1 : 0;
 const base = location.origin + location.pathname;
 const T = `abjad2/${room}`;
@@ -18,6 +20,7 @@ const mq_ = (m) => (m && m !== "grid" ? `&m=${m}` : "") + bq_;
 const link = {
   host: (c = room, m = urlMode) => `${base}?r=${c}${mq_(m)}`,
   tv: (c = room, m = urlMode) => `${base}?r=${c}&tv=1${mq_(m)}`,
+  auto: (c = room) => `${base}?r=${c}&tv=1&auto=1${bq_}`,
   bell: (t, c = room) => `${base}?r=${c}&bell=${t}${bq_}`,
   player: (c = room) => `${base}?r=${c}&p=1${bq_}`,
 };
@@ -85,6 +88,7 @@ const IC = {
   redo: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
   timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
   pen: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  bot: '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
   cog: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
   plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
   tv: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
@@ -196,8 +200,8 @@ const TTS = {
   stop() { try { if (this.ok) speechSynthesis.cancel(); } catch { /* */ } },
 };
 if (TTS.ok) { TTS.pick(); speechSynthesis.onvoiceschanged = () => { TTS.pick(); if (ui.voices) render(); }; }
-const readsHere = (X) => X?.mode === "grid" && ((role === "tv" && X.voice?.tv !== false) || (role === "local" && X.voice?.one !== false)); // هذا الجهاز يقرأ السؤال؟ (مفعّل افتراضيًا)
-const showsHere = (X) => (role === "tv" ? X.show?.tv : role === "local" ? X.show?.one !== false : true);
+const readsHere = (X) => X?.mode === "grid" && ((isTV && X.voice?.tv !== false) || (role === "local" && X.voice?.one !== false)); // هذا الجهاز يقرأ السؤال؟ (مفعّل افتراضيًا)
+const showsHere = (X) => (isTV ? X.show?.tv : role === "local" ? X.show?.one !== false : true);
 let spokeKey = "", sayKey = null;
 function speakCheck(X) {
   const c = X?.mode === "grid" ? X.cur : null;
@@ -271,7 +275,7 @@ let S = role === "host" || role === "local" ? ls.get(HKEY) : null; // الحال
 if (S && S.v !== 2) S = null;
 let V = null; // الحالة اللي وصلت من الوسيط (للشاشة والجرس واللاعب)
 let D = null; // تحدي اليوم
-let ui = { voices: false, log: null, menu: null, panel: null, link: false, report: null, how: false, hideQR: ls.get("abjad:hideqr") === 1, bank: { L: "", cat: -1, type: -1, q: "", hide: false, limit: 50 }, rang: null };
+let ui = { pickCell: null, voices: false, log: null, menu: null, panel: null, link: false, report: null, how: false, hideQR: ls.get("abjad:hideqr") === 1, bank: { L: "", cat: -1, type: -1, q: "", hide: false, limit: 50 }, rang: null };
 const defShow = () => ({ ctl: true, tv: true, bell: false });
 
 // الإعدادات الافتراضية لتحدي الحروف (تنفتح فيها اللعبة على طول لما يدخل المدير وما فيه لعبة)
@@ -303,7 +307,7 @@ function placeApart(pool, n, gap) {
 function create(mode, p) {
   ls.set(`abjad:prefs:${mode}`, p);
   const b0 = { v: 2, mode, id: rid(), rev: 0, host: null };
-  if (mode === "grid") return { ...b0, frame: p.frame === "zig" ? "zig" : "box", size: p.size, names: p.names, colors: p.colors || DEFC, timer: p.timer, cats: p.cats, bells: p.bells, hostPlays: !!p.hostPlays, show: p.show || defShow(), voice: p.voice || { tv: true, one: true }, letters: makeLetters(p.size), owner: Array(p.size * p.size).fill(0), started: false, turn: p.first || 0, cur: null, win: null, score: [0, 0], rounds: [0, 0], round: 1, hist: [] };
+  if (mode === "grid") return { ...b0, frame: p.frame === "zig" ? "zig" : "box", size: p.size, names: p.names, colors: p.colors || DEFC, timer: p.timer, cats: p.cats, bells: p.bells, hostPlays: !!p.hostPlays, show: p.show || defShow(), voice: p.voice || { tv: true, one: true }, auto: !!p.auto, picker: 0, autoNext: null, letters: makeLetters(p.size), owner: Array(p.size * p.size).fill(0), started: false, turn: p.first || 0, cur: null, win: null, score: [0, 0], rounds: [0, 0], round: 1, hist: [] };
   if (mode === "room") return { ...b0, teams: p.teams, seconds: p.seconds, total: p.total, cats: p.cats, show: p.show || defShow(), hostPlays: !!p.hostPlays, players: [], phase: "lobby", index: -1, qs: [], t0: 0, dur: p.seconds, frozen: null, buzz: null, blocked: [], jr: false, last: null };
   return { ...b0, level: p.level, self: p.self, seconds: p.seconds, dur: p.seconds, total: p.total, qs: pickMany(p.total, [0, 1, 2, 3, 4]), index: 0, phase: "ask", t0: Date.now(), frozen: null, score: 0, streak: 0, results: [], typed: "" };
 }
@@ -344,8 +348,32 @@ function logMsg(X, t, name, text, ok, c) { // سجل كل اللي انكتب م
   X.log = [...(X.log || []), { t, name, text, ok, L: c ? X.letters[c.cell] : "", at: Date.now() }].slice(-60);
   X.last = { ...(X.last || {}), [t]: X.log[X.log.length - 1] };
 }
+// ── النمط التلقائي: بدون مدير، الشاشة تفتح الأسئلة وتقرأها، والأجراس تختار الحروف وتكتب الأجوبة ──
+const AUTO_WAIT = 30, AUTO_ALL = 30, AUTO_PICK = 30000; // ثواني انتظار الجرس، وثواني «مفتوح للجميع»، ومهلة اختيار الحرف
+const ringDur = (X) => (X.auto ? Math.max(+X.timer || 0, 12) : X.timer); // بالتلقائي الجواب ينكتب بالجوال فيحتاج وقت أطول شوي
+const canPick = (B, t) => !!B?.auto && !B.cur && !B.autoNext && !B.win && B.started !== false && B.picker === t;
+function autoTick() {
+  if (role !== "host" || !S || S.mode !== "grid" || !S.auto || S.win || (S.host && S.host !== me)) return;
+  const now = Date.now(), c = S.cur;
+  if (!c) {
+    if (ansActive(S)) return;
+    if (S.started === false && !S.autoNext) { S.autoNext = { cell: midCell(S.size), at: now + 5000 }; commit(); return; } // أول سؤال من الوسط بعد ٥ ثواني
+    if (S.autoNext && now >= S.autoNext.at) { const i = S.autoNext.cell; S.autoNext = null; if (!S.owner[i]) { G.open(S, i); if (S.cur) S.cur.by = S.picker || 0; } commit(); return; }
+    if (!S.autoNext && S.started !== false && now - (S.pickSince || now) > AUTO_PICK) { // ما اختاروا؟ نختار لهم حرف
+      const free = S.owner.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0);
+      if (free.length) { S.autoNext = { cell: free[Math.floor(rnd() * free.length)], at: now + 2500 }; commit(); }
+    }
+    return;
+  }
+  if (c.rev || c.ring) return;
+  if (remain(c) <= 0) {
+    if (!c.all) { c.all = true; c.tried = [0, 1]; Object.assign(c, { t0: now, dur: AUTO_ALL, frozen: null }); passSound(); commit(); } // ما ضغط أحد → مفتوح للجميع
+    else { G.decide(S, -1); commit(); } // ما أحد عرف → نعرض الجواب ونكمل
+  }
+}
+setInterval(autoTick, 300);
 const G = {
-  open(X, i) { if (X.win || X.owner[i] || X.cur || ((role === "host" || role === "local") && ansActive(X))) return; X.started = true; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.bells ? 0 : X.timer, frozen: null, by: X.turn, ring: null, tried: [], all: false }; }, // مع الجرس ما فيه وقت لين أحد يضغط
+  open(X, i) { if (X.win || X.owner[i] || X.cur || ((role === "host" || role === "local") && ansActive(X))) return; X.started = true; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.auto ? AUTO_WAIT : X.bells ? 0 : X.timer, frozen: null, by: X.turn, ring: null, tried: [], all: false }; }, // مع الجرس ما فيه وقت لين أحد يضغط
   other(X) { const c = X.cur; if (!c) return; c.qi = pickFrom(poolFor(X, c.cell), c.qi); Object.assign(c, { rev: false, t0: Date.now(), frozen: null, ring: null, tried: [], check: null, all: false, dur: X.bells ? 0 : X.timer }); },
   reveal(X) { const c = X.cur; if (!c) return; c.rev = !c.rev; if (c.rev && c.frozen == null) c.frozen = remain(c); },
   retime(X) { const c = X.cur; if (!c) return; if (c.ring) { if (c.ring.dur) c.ring.t0 = Date.now(); } else { c.t0 = Date.now(); c.frozen = null; } },
@@ -356,6 +384,7 @@ const G = {
     const fl = X.flash && X.flash.ok && X.flash.team === t && Date.now() - (X.flashAt || 0) < 4000 ? { name: X.flash.name, text: X.flash.text } : null;
     X.showAns = { id: rid(), qi: X.cur.qi, t, L: X.letters[X.cur.cell], at: Date.now(), f: fl }; // الجواب يظهر ٥ ثواني بعد كل حكم
     if (t >= 0) { X.owner[X.cur.cell] = t + 1; X.turn = t; X.score[t]++; } else X.turn = 1 - X.turn;
+    if (X.auto) { X.picker = t >= 0 ? t : 1 - (X.picker || 0); X.autoNext = null; X.pickSince = Date.now(); } // اللي جاوب صح يختار الحرف الجاي
     X.cur = null; checkWin(X);
     if (X.win) fanfare(); else beep(t >= 0 ? 740 : 330);
   },
@@ -364,7 +393,7 @@ const G = {
     const c = X.cur;
     if (!X.bells || !c || c.ring || c.rev || c.all || c.tried.includes(team) || remain(c) <= 0) return false;
     c.frozen = remain(c);
-    c.ring = { team, name: String(name || "").slice(0, 24), at, t0: Date.now(), dur: X.timer, pass: false }; c.check = null;
+    c.ring = { team, name: String(name || "").slice(0, 24), at, t0: Date.now(), dur: ringDur(X), pass: false }; c.check = null;
     return true;
   },
   // ما جاوب أو خلص وقته أو جاوب غلط: الفرصة للفريق الثاني بوقت مفتوح، وإذا غلطوا بعد ينفتح السؤال للجميع
@@ -372,8 +401,8 @@ const G = {
     const c = X.cur; if (!c || !c.ring) return;
     c.tried.push(c.ring.team); c.check = null;
     const o = 1 - c.ring.team;
-    if (!c.tried.includes(o)) c.ring = { team: o, name: "", at: 0, t0: Date.now(), dur: 0, pass: true };
-    else { c.ring = null; c.all = true; }
+    if (!c.tried.includes(o)) c.ring = { team: o, name: "", at: 0, t0: Date.now(), dur: X.auto ? ringDur(X) : 0, pass: true };
+    else { c.ring = null; c.all = true; if (X.auto) Object.assign(c, { t0: Date.now(), dur: AUTO_ALL, frozen: null }); }
     passSound();
   },
   // كتابة حرة من جوال الجرس بدون سؤال مفتوح: تظهر للكل وتنحفظ بالسجل
@@ -581,6 +610,12 @@ function onAction(m) {
     if (!pendTimer) pendTimer = setTimeout(settleRings, 180);
     return;
   }
+  if (m.t === "pick" && S.mode === "grid") { // فريق الدور اختار الحرف الجاي من جواله
+    const t = m.team ? 1 : 0, i = +m.cell;
+    if (!canPick(S, t) || !(i >= 0 && i < S.owner.length) || S.owner[i]) return;
+    S.autoNext = { cell: i, at: Math.max(Date.now() + 2500, (S.showAns?.at || 0) + ANS_MS + 300) };
+    toast(`فريق ${S.names[t]} اختار حرف «${S.letters[i]}»`); beep(660, 0.15); commit(); return;
+  }
   if (m.t === "ganswer" && S.mode === "grid") { // جواب مكتوب من جوال جرس
     const t = m.team ? 1 : 0;
     if (!S.cur) { if (G.say(S, t, m.text, m.name)) commit(); return; } // ما فيه سؤال → كتابة حرة تظهر للكل
@@ -615,7 +650,7 @@ function netUI() {
 // ── أجزاء الواجهة ────────────────────────────────────────────────────────
 const NAV = (title, tools = "") => `<header><nav class="wrap"><a class="logo" href="${base}">أبجد<span>✦</span></a>${title ? `<div class="navtitle">${title}</div>` : ""}<div class="tools">${tools}</div></nav></header>`;
 const FRAMEBTN = `<button data-a="frameSwap" title="تغيير شكل الإطار">⟦cells⟧</button>`;
-const TOOLS = (extra = "") => `${role === "tv" || (role === "local" && location.hash === "#board") ? `<button data-a="voices" title="صوت القارئ">⟦speak⟧</button>` : ""}${role === "tv" ? `<button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button>` : ""}${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
+const TOOLS = (extra = "") => `${isTV || (role === "local" && location.hash === "#board") ? `<button data-a="voices" title="صوت القارئ">⟦speak⟧</button>` : ""}${isTV ? `<button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button>` : ""}${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
 const FEED = `mailto:${MAIL}?subject=${encodeURIComponent("شاركنا رأيك — أبجد")}`;
 const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">⟦book⟧ بنك الأسئلة</a> · <a href="${FEED}">⟦msg⟧ شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">⟦mail⟧ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ⟦ext⟧</a></div></footer>`;
 const timeTag = (x) => (x && x.dur ? `<span class="time" data-timer>⟦timer⟧ ${ar(Math.ceil(remain(x)))}</span>` : "");
@@ -702,6 +737,11 @@ function teamCard(B, t, tap) {
   return `<${tag} class="team team${t + 1}${B.turn === t && !B.win && !B.bells ? " current" : ""}${B.cur?.ring?.team === t ? " current" : ""}"${attrs}><strong>${esc(B.names[t])}</strong><b>${ar(B.score[t])}</b><span>${t === 0 ? "⟦updown⟧" : "⟦leftright⟧"}</span><em class="mini">⟦hex⟧ ${ar(cells)} · ⟦trophy⟧ ${ar(B.rounds[t])}</em></${tag}>`;
 }
 function headline(B) {
+  if (B.auto && !B.cur && !B.win) {
+    if (B.started === false) return `<h2>السؤال الأول من حرف «<em class="ink1">${esc(B.letters[midCell(B.size)])}</em>» اللي في الوسط</h2><small>يبدأ بعد لحظات · النمط التلقائي</small>`;
+    if (B.autoNext) return `<h2>السؤال الجاي: حرف «<em class="ink${(B.picker || 0) + 1}">${esc(B.letters[B.autoNext.cell])}</em>»</h2><small>يبدأ بعد لحظات</small>`;
+    return `<h2>دور <em class="ink${(B.picker || 0) + 1}">فريق ${esc(B.names[B.picker || 0])}</em> يختار الحرف</h2><small>من جوال الجرس</small>`;
+  }
   if (B.win) return `<div class="win">⟦trophy⟧ فاز فريق <em class="ink${B.win.team + 1}">${esc(B.names[B.win.team])}</em>! ⟦trophy⟧</div><small>الجولة ${ar(B.round)}</small>`;
   const L = B.cur ? B.letters[B.cur.cell] : "";
   if (B.started === false && !B.cur) return `<h2>البداية من حرف «<em class="ink1">${esc(B.letters[midCell(B.size)])}</em>» اللي في الوسط</h2><small>الجولة ${ar(B.round)}</small>`;
@@ -723,10 +763,10 @@ function ansActive(X) { // نافذة الجواب (٥ ثواني) بعد الح
   return Date.now() < (ui.ansUntil || 0);
 }
 function ansOverlay(X) {
-  if (!ansActive(X)) return "";
+  if (role === "bell" || role === "player" || !ansActive(X)) return ""; // جوالات الجرس ما تغطيها (عشان يختارون الحرف الجاي)
   const a = X.showAns, left = Math.max(0, ui.ansUntil - Date.now());
   const res = a.t >= 0 ? `<div class="ares good t${a.t + 1}">⟦check⟧ الخلية لفريق ${esc(X.names[a.t])}${a.f?.name ? " — " + esc(a.f.name) : ""}</div>` : `<div class="ares">ما أحد عرف الجواب</div>`;
-  return `<div class="ansov${role === "host" ? " host" : ""}"><div class="ansbox2"><div class="ahead"><span class="lt t${Math.max(0, a.t) + 1}">${esc(a.L || "")}</span>${res}</div>${solTag(a.qi)}${a.f?.text && a.f.text !== Q[a.qi][2] ? `<p class="note">كتبوا: «${esc(a.f.text)}»</p>` : ""}<div class="abar"><i style="animation-duration:${left}ms"></i></div></div></div>`;
+  return `<div class="ansov${role === "host" && !AUTO ? " host" : ""}"><div class="ansbox2"><div class="ahead"><span class="lt t${Math.max(0, a.t) + 1}">${esc(a.L || "")}</span>${res}</div>${solTag(a.qi)}${a.f?.text && a.f.text !== Q[a.qi][2] ? `<p class="note">كتبوا: «${esc(a.f.text)}»</p>` : ""}<div class="abar"><i style="animation-duration:${left}ms"></i></div></div></div>`;
 }
 function flashTag(B) { // نتيجة آخر جواب مكتوب تظهر ثواني
   const f = B.flash; if (!f || Date.now() > (ui.flashUntil || 0) || (f.ok && ansActive(B))) return "";
@@ -828,10 +868,12 @@ function pageHome() {
 // ── نماذج الإعداد ─────────────────────────────────────────────────────────
 const seg = (name, list, val) => `<div class="seg">${list.map(([v, a, b]) => `<label><input type="radio" name="${name}" value="${v}"${String(val) === String(v) ? " checked" : ""}>${a}${b ? `<small>${b}</small>` : ""}</label>`).join("")}</div>`;
 const catChips = (cats) => `<div class="fld"><b>الفئات</b><div class="chips">${CATS.map((c, i) => `<label><input type="checkbox" name="cat" value="${i}"${cats.includes(i) ? " checked" : ""}>${c}</label>`).join("")}</div></div>`;
-const showChips = (sh, bellLabel = "جوالات الجرس") => `<div class="fld"><b>وين يظهر نص السؤال؟</b><div class="chips"><label><input type="checkbox" name="sh_ctl"${sh.ctl ? " checked" : ""}>جوال مدير اللعبة</label><label><input type="checkbox" name="sh_tv"${sh.tv ? " checked" : ""}>شاشة العرض</label><label><input type="checkbox" name="sh_bell"${sh.bell ? " checked" : ""}>${bellLabel}</label></div><small class="note">الجواب يظهر دائمًا عند مدير اللعبة، وعلى الباقين بس إذا كشفته.</small></div>`;
-const readShow = (f) => ({ ctl: f.has("sh_ctl"), tv: f.has("sh_tv"), bell: f.has("sh_bell"), one: f.has("sh_one") });
-const voiceChips = (v = {}, sh = {}) => `<div class="fld"><b>⟦speak⟧ قراءة السؤال بصوت</b><div class="chips"><label><input type="checkbox" name="rd_tv"${v.tv !== false ? " checked" : ""}>شاشة العرض تقرأ السؤال</label><label><input type="checkbox" name="rd_one"${v.one !== false ? " checked" : ""}>اللعب بشاشة واحدة يقرأ السؤال</label><label><input type="checkbox" name="sh_one"${sh.one !== false ? " checked" : ""}>يظهر نص السؤال في اللعب بشاشة واحدة</label></div><small class="note">جوال المدير ما يقرأ أبدًا. تبي صوت بس بدون كتابة؟ فعّل القراءة وشيل ظهور النص من الشاشة (لشاشة العرض من «وين يظهر نص السؤال»).</small></div>`;
-const readVoice = (f) => ({ tv: f.has("rd_tv"), one: f.has("rd_one") });
+const showChips = (sh, bellLabel = "جوالات الجرس", noTV = false) => `<div class="fld"><b>وين يظهر نص السؤال؟</b><div class="chips"><label><input type="checkbox" name="sh_ctl"${sh.ctl ? " checked" : ""}>جوال مدير اللعبة</label>${noTV ? "" : `<label><input type="checkbox" name="sh_tv"${sh.tv ? " checked" : ""}>شاشة العرض</label>`}<label><input type="checkbox" name="sh_bell"${sh.bell ? " checked" : ""}>${bellLabel}</label></div><small class="note">الجواب يظهر دائمًا عند مدير اللعبة، وعلى الباقين بس إذا كشفته.</small></div>`;
+const readShow = (f) => ({ ctl: f.has("sh_ctl"), tv: f.has("tvq") ? f.get("tvq") !== "read" : f.has("sh_tv"), bell: f.has("sh_bell"), one: f.has("sh_one") });
+const tvqOf = (sh = {}, v = {}) => (v.tv === false ? "show" : sh.tv ? "both" : "read");
+const tvqField = (sh, v) => `<div class="fld"><b>⟦tv⟧ السؤال على شاشة العرض</b>${seg("tvq", [["both", "يقرأ ويعرض", "صوت + كتابة"], ["read", "يقرأ بس", "صوت بدون كتابة"], ["show", "يعرض بس", "كتابة بدون صوت"]], tvqOf(sh, v))}</div>`;
+const voiceChips = (v = {}, sh = {}) => `<div class="fld"><b>⟦speak⟧ قراءة السؤال بصوت</b><div class="chips"><label><input type="checkbox" name="rd_one"${v.one !== false ? " checked" : ""}>اللعب بشاشة واحدة يقرأ السؤال</label><label><input type="checkbox" name="sh_one"${sh.one !== false ? " checked" : ""}>يظهر نص السؤال في اللعب بشاشة واحدة</label></div><small class="note">جوال المدير ما يقرأ أبدًا. تبي صوت بس بدون كتابة؟ فعّل القراءة وشيل ظهور النص من الشاشة (لشاشة العرض من «وين يظهر نص السؤال»).</small></div>`;
+const readVoice = (f) => ({ tv: f.has("tvq") ? f.get("tvq") !== "show" : f.has("rd_tv"), one: f.has("rd_one") });
 const TIMERS = [10, 15, 20, 30, 45, 60, 90, 0];
 const secField = (v, label = "وقت الإجابة بعد ضغط الجرس") => `<div class="fld"><b>${label}</b><div class="secin"><input type="number" name="timer" min="0" max="60" step="1" inputmode="numeric" value="${+v || 0}"><span>ثانية</span></div><div class="quick">${[3, 5, 10, 15, 20, 30, 45, 60].map((n) => `<button type="button" data-a="setsec" data-v="${n}" class="${+v === n ? "on" : ""}${n === 5 ? " rec" : ""}">${ar(n)}${n === 5 ? "<i>موصى به</i>" : ""}</button>`).join("")}<button type="button" data-a="setsec" data-v="0" class="${+v ? "" : "on"}">بدون</button></div><small class="note"><b>التوصية: ٥ ثواني</b> — الأنسب للعب. المؤقت يبدأ أول ما فريق يضغط الجرس.</small></div>`;
 const timerSel = (name, val, list = TIMERS) => `<select name="${name}">${list.map((v) => `<option value="${v}"${+val === v ? " selected" : ""}>${v ? ar(v) + " ثانية" : "بلا مؤقت"}</option>`).join("")}</select>`;
@@ -842,7 +884,7 @@ const colorFields = (cols) => `<div class="fld"><b>ألوان الفرق</b><div
 function gridForm(p, inGame) {
   const cols = p.colors || DEFC;
   return `<form id="gridSetup" class="form">
-    ${inGame ? "" : `<div class="fld"><b>طريقة اللعب</b>${seg("where", [["one", "شاشة واحدة", "اللوحة والأسئلة على هذا الجهاز"], ["two", "جوال + شاشة عرض", "هذا الجهاز يعرض، وجوالك يتحكم"]], ls.get("abjad:where") || "one")}</div>`}
+    ${inGame ? "" : `<div class="fld"><b>طريقة اللعب</b>${seg("where", [["one", "شاشة واحدة", "اللوحة والأسئلة على هذا الجهاز"], ["two", "جوال + شاشة عرض", "هذا الجهاز يعرض، وجوالك يتحكم"], ["auto", "⟦bot⟧ تلقائي", "بدون مدير: الشاشة تقرأ، والأجراس تختار وتجاوب"]], ls.get("abjad:where") || "one")}</div>`}
     <div class="pair"><label class="ink1">الفريق الأول<input name="a" value="${esc(p.names[0])}" maxlength="18" required></label><label class="ink2">الفريق الثاني<input name="b" value="${esc(p.names[1])}" maxlength="18" required></label></div>
     ${colorFields(cols)}
     <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "أقل · ٢٥ خلية"], [7, "٧ × ٧", "أكثر · ٤٩ خلية"]], p.size)}</div>
@@ -853,7 +895,8 @@ function gridForm(p, inGame) {
     <label class="check"><input type="checkbox" name="hostPlays"${p.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين</label>
     <small class="note" style="margin-top:-12px">ما يظهر للمدير الجواب أبد؛ يكتب جواب اللاعب والموقع يقول صح ولا خطأ (يتسامح مع الهمزات والأخطاء البسيطة).</small>
     <small class="note" style="margin-top:-12px">أول فريق يضغط الجرس ياخذ وقت إجابة بنفس وقت السؤال، وإذا ما جاوب صح تنتقل الفرصة للفريق الثاني بوقت مفتوح. على شاشة واحدة الجرس على الشاشة، ومع شاشة العرض كل فريق يمسح باركود جرسه (يقدر أكثر من شخص).</small>
-    ${showChips(p.show || defShow())}
+    ${tvqField(p.show || defShow(), p.voice || {})}
+    ${showChips(p.show || defShow(), undefined, true)}
     ${voiceChips(p.voice, p.show || {})}
     ${catChips(p.cats)}
     <button class="btn wide">ابدأ اللعب ⟦arrow⟧</button>
@@ -950,8 +993,9 @@ function panels() {
       <div class="fld"><b>حجم خط السؤال</b><div class="secin"><input type="range" name="qsize" min="0.6" max="1.4" step="0.05" value="${S.qsize || 1}" id="qsizeIn"><span id="qsizeOut">${ar(Math.round((S.qsize || 1) * 100))}٪</span></div><small class="note">يتغير على كل الشاشات. وعلى شاشة العرض فيه زر أ− وأ+ لو تبي تضبطه عليها بس.</small></div>
       <label class="check"><input type="checkbox" name="bells"${S.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
       <label class="check"><input type="checkbox" name="hostPlays"${S.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين (ما يشوف الجواب، يكتبه ويتصحح)</label>
-      ${role === "host" ? showChips(S.show) : ""}
+      ${role === "host" ? tvqField(S.show, S.voice) + (AUTO ? "" : showChips(S.show, undefined, true)) : ""}
       ${voiceChips(S.voice, S.show)}
+      ${role === "host" ? `<label class="check"><input type="checkbox" name="auto"${S.auto ? " checked" : ""}> ⟦bot⟧ النمط التلقائي (بدون مدير: الأجراس تختار الحروف وتكتب الأجوبة)</label>` : ""}
       ${catChips(S.cats)}
       ${role === "host" ? `<div class="fld"><b>⟦crown⟧ مدير اللعبة</b><p class="note" style="margin:0">تبي شخص ثاني يصير المدير؟ يمسح الباركود أو يكتب الرمز <b dir="ltr">${room}</b> في الصفحة الرئيسية ← «ادخل كمدير اللعبة». آخر جهاز يدخل هو اللي يتحكم.</p><div class="row">${qrLink(link.host(room, "grid"), "مدير اللعبة")}<button type="button" class="linkbtn" data-a="copy" data-u="${esc(link.host(room, "grid"))}">⟦copy⟧ نسخ رابط المدير</button></div></div>` : ""}
       <div class="pair"><button class="btn sm">حفظ</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
@@ -1007,12 +1051,12 @@ function placeholder() { const p = prefs("grid"); return { frame: p.frame, size:
 function qrSide(B, waiting) {
   if (ui.hideQR && !waiting) return "";
   return `<aside class="qrs">
-    <div class="qrcard host"><b>⟦crown⟧ مدير اللعبة</b>${qrLink(link.host(room, "grid"), "مدير اللعبة")}<small>امسحه بجوالك أو اضغط عليه</small></div>
+    ${B.auto ? "" : `<div class="qrcard host"><b>⟦crown⟧ مدير اللعبة</b>${qrLink(link.host(room, "grid"), "مدير اللعبة")}<small>امسحه بجوالك أو اضغط عليه</small></div>`}
     ${[0, 1].map((t) => `<div class="qrcard t${t + 1}"><b>⟦bell⟧ جرس ${esc(B.names[t])}</b>${qrLink(link.bell(t), "جرس " + B.names[t])}<small>يقدر أكثر من شخص بالفريق</small></div>`).join("")}
   </aside>`;
 }
 function pageGridTV() {
-  const waiting = !V || V.mode !== "grid" || !V.host; // ما فيه جوال مدير للحين
+  const waiting = AUTO ? false : !V || V.mode !== "grid" || !V.host; // ما فيه جوال مدير للحين
   const B = !V || V.mode !== "grid" ? placeholder() : V, c = B.cur;
   let modal = "";
   if (c) {
@@ -1022,7 +1066,7 @@ function pageGridTV() {
       <div data-timeup></div>${c.check ? `<div class="checkres ${c.check.ok ? "good" : "bad"}">${c.check.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"} <span>«${esc(c.check.text)}»</span></div>` : ""}${c.rev ? solTag(c.qi) : ""}${ringCircle(B, true)}
     </div></div>`;
   }
-  return `<div class="game tvgame">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="qrToggle" title="إظهار/إخفاء الباركودات">⟦qr⟧</button>`))}
+  return `<div class="game tvgame">${NAV(TITLES.grid, TOOLS(`${AUTO ? `<button data-a="panel" data-p="gset" title="الإعدادات">⟦cog⟧</button>` : ""}${FRAMEBTN}<button data-a="qrToggle" title="إظهار/إخفاء الباركودات">⟦qr⟧</button>`))}${AUTO && ui.panel ? `<div class="modal" data-a="panel" data-p=""><div class="qbox setq" data-stop>${panels()}</div></div>` : ""}
     <div class="tvg${ui.hideQR && !waiting ? " noqr" : ""}">
       ${qrSide(B, waiting)}
       <div class="mid">${waiting ? `<h2>بانتظار مدير اللعبة</h2><small>امسح باركود «مدير اللعبة» بجوالك أو اضغط عليه · الرمز <b dir="ltr">${room}</b></small>` : B.bells ? `<div class="tophead">${ansBox(B, 0, B.last?.[0])}<div class="hl">${headline(B)}</div>${ansBox(B, 1, B.last?.[1])}</div>` : headline(B)}${frame(B, false)}</div>
@@ -1051,6 +1095,7 @@ function pageBell() {
   const c = B.cur, r = c?.ring;
   let st, can = false, mine = false, tm = null;
   if (B.win) st = "انتهى التحدي";
+  else if (!c && B.auto) st = B.autoNext ? `السؤال الجاي: حرف «${B.letters[B.autoNext.cell]}»` : B.started === false ? "السؤال الأول يبدأ بعد لحظات" : B.picker === t ? "دوركم: اختاروا الحرف تحت" : `فريق ${B.names[B.picker || 0]} يختار الحرف`;
   else if (!c) st = "بانتظار السؤال";
   else if (!B.bells) st = "الجرس مقفل في هذي اللعبة";
   else if (c.rev) st = "انكشف الجواب";
@@ -1066,10 +1111,25 @@ function pageBell() {
       ${c ? `<strong>حرف «${esc(B.letters[c.cell])}»</strong>${tm ? timeTag(tm) : ""}` : ""}
       <button class="phoneBell t${t + 1}${mine ? " won" : ""}${can ? " live" : ""}${!can && !mine && c ? " off" : ""}" data-a="ring"${can ? "" : " aria-disabled=\"true\""}>${BELL_FILL}<span>${esc(st)}</span></button>
       ${c && B.show.bell ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : ""}
+      ${canPick(B, t) ? pickerUI(B, t) : ""}
       ${bellAnswer(B, t)}
       ${c && c.rev && B.show.bell ? solTag(c.qi) : ""}
       <form id="myname" class="seat"><input name="n" value="${esc(nm)}" placeholder="اكتب اسمك" maxlength="20"><button class="btn line sm">${nm ? "تغيير الاسم" : "حفظ الاسم"}</button></form>
-    </section></div>`;
+    </section>${pickConfirm(B, t)}</div>`;
+}
+// اختيار الحرف الجاي من جوال الجرس (النمط التلقائي): مربعات الحروف، وإذا فيه حروف مكررة تطلع اللوحة كاملة
+function pickerUI(B, t) {
+  const free = B.owner.map((o, i) => (o ? -1 : i)).filter((i) => i >= 0), cnt = {};
+  free.forEach((i) => (cnt[B.letters[i]] = (cnt[B.letters[i]] || 0) + 1));
+  const dup = Object.values(cnt).some((n) => n > 1);
+  if (dup) return `<div class="picker"><b>⟦hex⟧ دوركم — اضغطوا الخلية اللي تبونها</b><div class="pickboard">${frame(B, true)}</div></div>`;
+  const list = free.slice().sort((a, b) => LETTERS.indexOf(B.letters[a]) - LETTERS.indexOf(B.letters[b]));
+  return `<div class="picker"><b>⟦hex⟧ دوركم — اختاروا الحرف الجاي</b><div class="ltiles">${list.map((i, k) => `<button class="ltile${k % 2 ? " alt" : ""}" data-a="pickL" data-i="${i}">${esc(B.letters[i])}</button>`).join("")}</div></div>`;
+}
+function pickConfirm(B, t) {
+  if (ui.pickCell == null || !canPick(B, t) || B.owner[ui.pickCell]) return "";
+  const i = ui.pickCell;
+  return `<div class="modal" data-a="pickNo"><div class="qbox sm" data-stop><span class="pickhex t${t + 1}">${esc(B.letters[i])}</span><h3>تختارون حرف «${esc(B.letters[i])}»؟</h3><div class="pair"><button class="btn t${t + 1}" data-a="pickYes">⟦check⟧ تأكيد</button><button class="btn line" data-a="pickNo">رجوع</button></div></div></div>`;
 }
 
 // ── تحدي المجالس ─────────────────────────────────────────────────────────
@@ -1291,6 +1351,14 @@ function route() {
   if (role === "tv") { const m = V?.mode || urlMode; return m === "room" ? pageRoomTV() : m === "speed" ? pageSpeedTV() : pageGridTV(); }
   if (role === "bell") return pageBell();
   if (role === "player") return pagePlayer();
+  if (AUTO) { // شاشة النمط التلقائي: تدير اللعبة وتعرضها
+    if (!S) {
+      const waiting = !online || Date.now() - connectedAt < 3200;
+      if (!waiting) { S = create("grid", { ...GRID_DEFAULTS(), ...prefs("grid"), auto: true, bells: true }); setTimeout(commit, 0); return ""; }
+      return `<div class="page">${NAV(TITLES.grid, TOOLS())}<div class="card center-card"><span class="art">⟦hex⟧<b>أ</b></span><h2>جاري تجهيز النمط التلقائي…</h2><div class="loader"><i></i><i></i><i></i></div></div></div>`;
+    }
+    V = S; return pageGridTV();
+  }
   if (role === "host") {
     if (!S) {
       if (urlMode === "room") return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><p>جارٍ فتح المجلس…</p><a class="btn line sm" href="${base}#room">إعداد مجلس جديد</a></div></div>`;
@@ -1321,10 +1389,10 @@ function render() {
   document.documentElement.style.setProperty("--qs", String(Math.max(0.5, Math.min(1.8, qsz))));
   const html = route();
   if (!html) return;
-  if (role === "tv" || (role === "local" && location.hash === "#board")) speakCheck(X);
+  if (isTV || (role === "local" && location.hash === "#board")) speakCheck(X);
   const y = scrollY, ae = document.activeElement, focus = ae?.name || ae?.id, val = ae?.value;
-  document.body.classList.toggle("tv", role === "tv");
-  const gate = (role === "tv" || (role === "local" && location.hash === "#board")) && !audioOn() && !muted ? `<button class="sndgate" data-a="sndOn">⟦vol⟧ اضغط هنا لتشغيل الصوت</button>` : "";
+  document.body.classList.toggle("tv", isTV);
+  const gate = (isTV || (role === "local" && location.hash === "#board")) && !audioOn() && !muted ? `<button class="sndgate" data-a="sndOn">⟦vol⟧ اضغط هنا لتشغيل الصوت</button>` : "";
   const out = icons(html + (X?.mode === "grid" ? ansOverlay(X) + flashTag(X) + logModal(X) : "") + voicesModal() + gate + reportModal() + howModal());
   if (out === render.last) { tick(); return; } // ما تغيّر شي → ما نعيد الرسم (أسلس وما يرمش)
   render.last = out;
@@ -1352,7 +1420,7 @@ function tick() {
       if (ctx.mode === "grid" && (role === "host" || role === "local")) {
         const typing = document.activeElement?.closest?.("#gcheck") && document.activeElement.value?.trim();
         if (typing) { timeUpFor = null; return; } // المدير يكتب الجواب → ننتظره
-        if (ctx.cur?.ring && !ctx.cur.ring.pass) { buzzMe([200]); G.pass(ctx); commit(); toast("خلص الوقت — الفرصة للفريق الثاني"); } // انتقال تلقائي
+        if (ctx.cur?.ring && (!ctx.cur.ring.pass || ctx.auto)) { buzzMe([200]); G.pass(ctx); commit(); toast("خلص الوقت — الفرصة للفريق الثاني"); } // انتقال تلقائي
         else render();
       }
       if ((ctx.mode === "speed" && role === "host") || (ctx.mode === "daily" && role === "local")) { // انتهى الوقت = كشف أو إجابة فاضية
@@ -1374,13 +1442,15 @@ function fullscreen() {
   else { const p = (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d); p?.catch?.(() => {}); }
 }
 const go = (url) => { location.href = url; };
-function startRemote(mode, p, asTV) { const c = newCode(); ls.set("abjad:pending", { room: c, mode, p }); go(asTV ? link.tv(c, mode) : link.host(c, mode)); }
+function startRemote(mode, p, asTV) { const c = newCode(); ls.set("abjad:pending", { room: c, mode, p }); go(asTV === "auto" ? link.auto(c) : asTV ? link.tv(c, mode) : link.host(c, mode)); }
 
 // ── الأحداث ──────────────────────────────────────────────────────────────
 document.addEventListener("click", (e) => {
   const cellEl = e.target.closest("[data-cell]");
+  if (cellEl && role === "bell" && V?.mode === "grid" && !e.target.closest(".modal")) { const i = +cellEl.dataset.cell; if (canPick(V, bellTeam) && !V.owner[i]) { ui.pickCell = i; render(); } return; }
   if (cellEl && (role === "local" || role === "host") && S?.mode === "grid" && !e.target.closest(".modal")) {
     const i = +cellEl.dataset.cell;
+    if (S.auto) { if (!S.cur && !S.autoNext && !S.win && S.started !== false && !S.owner[i] && !ansActive(S)) { S.autoNext = { cell: i, at: Date.now() + 2500 }; commit(); } return; }
     if (S.cur) return;
     if (S.owner[i] || S.win) { ui.menu = i; render(); return; }
     if (S.started === false && i !== midCell(S.size)) { toast(`البداية من حرف «${S.letters[midCell(S.size)]}» اللي في الوسط`); return; }
@@ -1399,6 +1469,9 @@ document.addEventListener("click", (e) => {
     case "voicesClose": ui.voices = false; render(); return;
     case "voicePick": ls.set("abjad:voice", d.v); TTS.pick(); { const X = role === "tv" ? V : S; playQ(X?.cur ? X.cur.qi : 0, true); } render(); return;
     case "voiceTest": { const X = role === "tv" ? V : S; playQ(X?.cur ? X.cur.qi : 0, true); return; }
+    case "pickL": ui.pickCell = +d.i; render(); return;
+    case "pickNo": ui.pickCell = null; render(); return;
+    case "pickYes": if (ui.pickCell != null && V) { pub("a", { t: "pick", team: bellTeam, cell: ui.pickCell, id: me }); buzzMe([40]); toast(`اخترتوا حرف «${V.letters[ui.pickCell]}»`); ui.pickCell = null; render(); } return;
     case "logOpen": ui.log = +d.t; render(); return;
     case "logClose": ui.log = null; render(); return;
     case "sayTV": if (S?.cur) { S.sayReq = rid(); commit(); toast("شاشة العرض تعيد قراءة السؤال"); } return;
@@ -1494,6 +1567,7 @@ document.addEventListener("submit", (e) => {
     if (role === "host") { S = create("grid", p); commit(); return; }
     const where = f.get("where") || "one"; ls.set("abjad:where", where);
     if (where === "two") return startRemote("grid", p, true);
+    if (where === "auto") return startRemote("grid", { ...p, auto: true, bells: true, hostPlays: false }, "auto");
     S = create("grid", p); commit(); location.hash = "#board";
   } else if (id === "roomSetup") {
     const cats = f.getAll("cat").map(Number);
@@ -1513,7 +1587,8 @@ document.addEventListener("submit", (e) => {
   else if (id === "gset") {
     const cats = f.getAll("cat").map(Number), p = readGrid(f);
     const o = { frame: f.get("frame") === "zig" ? "zig" : "box", qsize: +f.get("qsize") || 1, timer: Math.max(0, Math.min(60, Math.round(+f.get("timer") || 0))), bells: f.has("bells"), hostPlays: f.has("hostPlays"), cats: cats.length ? cats : S.cats, colors: p.colors };
-    o.show = role === "host" ? readShow(f) : { ...S.show, one: f.has("sh_one") }; o.voice = readVoice(f);
+    o.show = role === "host" ? { ...readShow(f), ...(AUTO ? { ctl: S.show.ctl, bell: S.show.bell } : {}) } : { ...S.show, one: f.has("sh_one") }; o.voice = readVoice(f);
+    if (role === "host") { o.auto = f.has("auto"); if (o.auto) o.bells = true; if (o.auto && !S.auto) { o.bells = true; o.picker = S.turn || 0; o.pickSince = Date.now(); o.autoNext = null; } }
     const newSize = +f.get("size") || S.size;
     if (newSize !== S.size && S.owner.some(Boolean) && !S.win && !confirm("تغيير الحجم يمسح اللوحة الحالية ويبدأ جولة جديدة. تكمل؟")) return;
     G.settings(S, o); G.names(S, String(f.get("a") || "").trim(), String(f.get("b") || "").trim());
@@ -1576,7 +1651,7 @@ addEventListener("hashchange", () => {
   if (role === "tv" && !V) { const c = ls.get(HKEY); if (c?.v === 2) V = c; }
 }
 if (role === "host" && location.hash === "#link") { ui.link = true; history.replaceState(null, "", location.pathname + location.search); }
-if (role === "tv") { const wl = () => { try { navigator.wakeLock?.request("screen").catch(() => {}); } catch { /* */ } }; wl(); document.addEventListener("visibilitychange", () => !document.hidden && wl()); }
+if (isTV) { const wl = () => { try { navigator.wakeLock?.request("screen").catch(() => {}); } catch { /* */ } }; wl(); document.addEventListener("visibilitychange", () => !document.hidden && wl()); }
 render();
 connect();
 if (location.hash === "#games" || location.hash === "#how") setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 50);

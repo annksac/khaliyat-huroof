@@ -649,3 +649,18 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 @keyframes abar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .ahead .lt{background:var(--c1);color:var(--t1);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:clamp(54px,4.4vw,84px);aspect-ratio:.866;display:grid;place-items:center;font-size:clamp(26px,2.2vw,42px);font-weight:900;flex:none}
 .ahead .lt.t2{background:var(--c2);color:var(--t2)}
+
+/* ── النمط التلقائي: اختيار الحرف من جوال الجرس ── */
+.picker{display:grid;gap:10px;border:1.5px solid var(--line);padding:12px;background:#fafbff}
+.picker>b{display:flex;gap:6px;align-items:center;justify-content:center;font-size:16px;color:var(--blue)}
+.ltiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.ltile{aspect-ratio:1;border:.2em solid #fff6;border-radius:20%;background:white;color:var(--blue);font:inherit;font-size:26px;font-weight:900;box-shadow:0 5px #c4d1ff,0 10px 16px #081c7922;cursor:pointer;touch-action:manipulation;padding-bottom:4%;transition:transform .12s}
+.ltile.alt{background:var(--lime);color:var(--blue);box-shadow:0 5px #88a328,0 10px 16px #081c7922}
+.ltile:active{transform:translateY(3px);box-shadow:0 2px #c4d1ff}
+.pickboard .frame svg{width:100%!important;filter:none}
+.pickhex{justify-self:center;width:64px;aspect-ratio:.866;display:grid;place-items:center;font-size:32px;font-weight:900;background:var(--c1);color:var(--t1);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.pickhex.t2{background:var(--c2);color:var(--t2)}
+.qbox.setq{text-align:right;width:min(94vw,760px)}
+.qbox.setq .panel{margin:0;border:0;padding:0;box-shadow:none}
+.tvgame>nav,.tvgame header{position:relative;z-index:30}
+.modal:has(.setq){z-index:45}
