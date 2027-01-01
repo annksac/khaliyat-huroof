@@ -635,3 +635,17 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .ansimg{display:block;margin:4px auto 0;max-width:min(100%,420px);max-height:min(30vh,260px);width:auto;height:auto;object-fit:contain;border:1.5px solid var(--line);background:white;padding:4px;animation:rise .3s}
 .tv .ansimg{max-height:min(32vh,340px);max-width:min(100%,560px)}
 .panel .ansimg,.bellpage .ansimg{max-height:180px}
+
+/* ── الجواب ٥ ثواني بعد الحكم ── */
+.ansov{position:fixed;inset:0;z-index:55;display:grid;place-items:center;padding:3vw;background:#0a1a5ccc;animation:fade .2s}
+.ansov.host{background:#ffffff;inset:64px 0 0 0}
+.ansbox2{background:white;width:min(94vw,900px);max-height:92dvh;overflow:auto;padding:clamp(16px,2.4vw,34px);display:grid;gap:12px;text-align:center;box-shadow:0 20px 60px #0b1f7a40;animation:rise .25s}
+.ansov.host .ansbox2{box-shadow:none;width:min(96vw,600px)}
+.ahead{display:flex;align-items:center;justify-content:center;gap:14px}
+.ares{font-size:clamp(20px,2.2vw,36px);font-weight:900;color:var(--muted);display:flex;gap:8px;align-items:center}
+.ares.good.t1{color:var(--k1)}.ares.good.t2{color:var(--k2)}
+.ansbox2 .ansimg{max-height:min(34vh,340px)}
+.abar{height:6px;background:#eef1ff;overflow:hidden}.abar i{display:block;height:100%;background:var(--blue);animation:abar linear forwards;transform-origin:right}
+@keyframes abar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+.ahead .lt{background:var(--c1);color:var(--t1);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:clamp(54px,4.4vw,84px);aspect-ratio:.866;display:grid;place-items:center;font-size:clamp(26px,2.2vw,42px);font-weight:900;flex:none}
+.ahead .lt.t2{background:var(--c2);color:var(--t2)}

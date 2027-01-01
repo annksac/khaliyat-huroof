@@ -345,7 +345,7 @@ function logMsg(X, t, name, text, ok, c) { // سجل كل اللي انكتب م
   X.last = { ...(X.last || {}), [t]: X.log[X.log.length - 1] };
 }
 const G = {
-  open(X, i) { if (X.win || X.owner[i] || X.cur) return; X.started = true; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.bells ? 0 : X.timer, frozen: null, by: X.turn, ring: null, tried: [], all: false }; }, // مع الجرس ما فيه وقت لين أحد يضغط
+  open(X, i) { if (X.win || X.owner[i] || X.cur || ((role === "host" || role === "local") && ansActive(X))) return; X.started = true; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.bells ? 0 : X.timer, frozen: null, by: X.turn, ring: null, tried: [], all: false }; }, // مع الجرس ما فيه وقت لين أحد يضغط
   other(X) { const c = X.cur; if (!c) return; c.qi = pickFrom(poolFor(X, c.cell), c.qi); Object.assign(c, { rev: false, t0: Date.now(), frozen: null, ring: null, tried: [], check: null, all: false, dur: X.bells ? 0 : X.timer }); },
   reveal(X) { const c = X.cur; if (!c) return; c.rev = !c.rev; if (c.rev && c.frozen == null) c.frozen = remain(c); },
   retime(X) { const c = X.cur; if (!c) return; if (c.ring) { if (c.ring.dur) c.ring.t0 = Date.now(); } else { c.t0 = Date.now(); c.frozen = null; } },
@@ -353,6 +353,8 @@ const G = {
   decide(X, t) {
     if (!X.cur) return;
     snap(X);
+    const fl = X.flash && X.flash.ok && X.flash.team === t && Date.now() - (X.flashAt || 0) < 4000 ? { name: X.flash.name, text: X.flash.text } : null;
+    X.showAns = { id: rid(), qi: X.cur.qi, t, L: X.letters[X.cur.cell], at: Date.now(), f: fl }; // الجواب يظهر ٥ ثواني بعد كل حكم
     if (t >= 0) { X.owner[X.cur.cell] = t + 1; X.turn = t; X.score[t]++; } else X.turn = 1 - X.turn;
     X.cur = null; checkWin(X);
     if (X.win) fanfare(); else beep(t >= 0 ? 740 : 330);
@@ -387,7 +389,7 @@ const G = {
     }
     const ok = matches(text, c.qi), nm = String(name || "").slice(0, 24);
     c.ans = { ...(c.ans || {}), [t]: { text, ok, name: nm } }; c.check = { text, ok };
-    X.flash = { id: rid(), team: t, text, ok, name: nm, by: by || "" };
+    X.flash = { id: rid(), team: t, text, ok, name: nm, by: by || "" }; X.flashAt = Date.now();
     logMsg(X, t, nm, text, ok, c);
     if (ok) G.decide(X, t);
     else if (!c.all) G.pass(X);
@@ -710,8 +712,24 @@ function headline(B) {
 const who = (B, t, name) => `فريق ${esc(B.names[t])}${name ? " — " + esc(name) : ""}`;
 const zoomQ = () => `<div class="qzoomin"><button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><span>${ar(Math.round((ls.get("abjad:qzoom") || 1) * 100))}٪</span><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button></div>`;
 const zoomAll = (B) => `<div class="qzoomin host"><small>حجم السؤال على الشاشات</small><button data-a="qsizeAll" data-d="-0.1">أ−</button><span>${ar(Math.round((B.qsize || 1) * 100))}٪</span><button data-a="qsizeAll" data-d="0.1">أ+</button></div>`;
+const ANS_MS = 5000;
+function ansActive(X) { // نافذة الجواب (٥ ثواني) بعد الحكم: على شاشة العرض والشاشة الواحدة، وعلى جوال المدير شاشة بيضاء تمنع فتح سؤال جديد
+  const a = X?.mode === "grid" ? X.showAns : null; if (!a) return false;
+  if (a.id !== ui.ansId) {
+    ui.ansId = a.id; const age = (role === "host" || role === "local" ? Date.now() : Date.now() - clockOff) - a.at;
+    ui.ansUntil = age >= 0 && age < ANS_MS + 1500 ? Date.now() + Math.max(1200, ANS_MS - Math.max(0, age)) : 0;
+    if (ui.ansUntil) setTimeout(() => { render.last = null; render(); }, ui.ansUntil - Date.now() + 30);
+  }
+  return Date.now() < (ui.ansUntil || 0);
+}
+function ansOverlay(X) {
+  if (!ansActive(X)) return "";
+  const a = X.showAns, left = Math.max(0, ui.ansUntil - Date.now());
+  const res = a.t >= 0 ? `<div class="ares good t${a.t + 1}">⟦check⟧ الخلية لفريق ${esc(X.names[a.t])}${a.f?.name ? " — " + esc(a.f.name) : ""}</div>` : `<div class="ares">ما أحد عرف الجواب</div>`;
+  return `<div class="ansov${role === "host" ? " host" : ""}"><div class="ansbox2"><div class="ahead"><span class="lt t${Math.max(0, a.t) + 1}">${esc(a.L || "")}</span>${res}</div>${solTag(a.qi)}${a.f?.text && a.f.text !== Q[a.qi][2] ? `<p class="note">كتبوا: «${esc(a.f.text)}»</p>` : ""}<div class="abar"><i style="animation-duration:${left}ms"></i></div></div></div>`;
+}
 function flashTag(B) { // نتيجة آخر جواب مكتوب تظهر ثواني
-  const f = B.flash; if (!f || Date.now() > (ui.flashUntil || 0)) return "";
+  const f = B.flash; if (!f || Date.now() > (ui.flashUntil || 0) || (f.ok && ansActive(B))) return "";
   return `<div class="flash ${f.ok ? "good" : "bad"} t${f.team + 1}"><b>${who(B, f.team, f.name)}</b><span>${esc(f.text)}</span><em>${f.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"}</em></div>`;
 }
 function ansBox(B, t, a) { // مستطيل فريق: اسم الفريق — اسم الشخص، وتحته اللي كتبه وصح/خطأ. الضغط يفتح السجل
@@ -1307,7 +1325,7 @@ function render() {
   const y = scrollY, ae = document.activeElement, focus = ae?.name || ae?.id, val = ae?.value;
   document.body.classList.toggle("tv", role === "tv");
   const gate = (role === "tv" || (role === "local" && location.hash === "#board")) && !audioOn() && !muted ? `<button class="sndgate" data-a="sndOn">⟦vol⟧ اضغط هنا لتشغيل الصوت</button>` : "";
-  const out = icons(html + (X?.mode === "grid" ? flashTag(X) + logModal(X) : "") + voicesModal() + gate + reportModal() + howModal());
+  const out = icons(html + (X?.mode === "grid" ? ansOverlay(X) + flashTag(X) + logModal(X) : "") + voicesModal() + gate + reportModal() + howModal());
   if (out === render.last) { tick(); return; } // ما تغيّر شي → ما نعيد الرسم (أسلس وما يرمش)
   render.last = out;
   $app.innerHTML = out;
