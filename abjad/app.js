@@ -407,13 +407,22 @@ function connect() {
       if (!V || V.mode !== "grid") { const ph = placeholder(), X = create("grid", prefs("grid")); if (ph.letters.length === X.letters.length) X.letters = ph.letters; X.rev = 1; V = X; ls.set(HKEY, X); render(); }
       pub("s", V, true);
     }, 2200);
-    if (role === "host") { c.subscribe(`${T}/a`, { qos: 1 }); publish(); }
-    else { c.subscribe([`${T}/hb`, `${T}/p/${me}`], { qos: 1 }); pub("a", { t: "hello", role, id: me }); ping(); }
+    if (role === "host") {
+      c.subscribe(`${T}/a`, { qos: 1 }); publish();
+      if (!S) { // جوال مدير جديد: يطلب اللعبة من شاشة العرض بدل ما يفتح لعبة افتراضية
+        let n = 0; const ask = () => { if (S || n++ > 14) return; pub("a", { t: "need", id: me }); setTimeout(ask, 700); }; ask();
+        setTimeout(render, 9200);
+      }
+    } else {
+      c.subscribe([`${T}/hb`, `${T}/p/${me}`], { qos: 1 }); if (role === "tv") c.subscribe(`${T}/a`, { qos: 1 });
+      pub("a", { t: "hello", role, id: me }); ping();
+    }
     render();
   }, (topic, m, pkt) => {
     const k = topic.slice(T.length + 1);
     if (k === "s") return onState(m, pkt);
     if (role === "host") { if (k === "a") onAction(m); return; }
+    if (k === "a") { if (role === "tv" && m?.t === "need" && V && V.v === 2) { pub("s", V, true); pub("a", { t: "hello", role, id: me }); } return; } // المدير طلب اللعبة → الشاشة ترسلها بإعداداتها
     if (k === "hb") { hostSeen = Date.now(); if (bestRtt > 5000 && m.t) clockOff = Date.now() - m.t; netUI(); return; }
     if (k === `p/${me}` && m.t === "pong") { // ضبط الساعة مع جهاز المدير (زي NTP)
       const now = Date.now(), rtt = now - m.c;
@@ -1096,7 +1105,7 @@ function route() {
       if (urlMode === "room") return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><p>جارٍ فتح المجلس…</p><a class="btn line sm" href="${base}#room">إعداد مجلس جديد</a></div></div>`;
       if (urlMode === "speed") return `<div class="page">${NAV(TITLES.speed, TOOLS())}<div class="card"><p>جارٍ فتح الجولة…</p><a class="btn line sm" href="${base}#speed">جولة جديدة</a></div></div>`;
       applyColors(prefs("grid").colors);
-      const waiting = !online || Date.now() - connectedAt < 3200;
+      const waiting = !online || Date.now() - connectedAt < 3200 || (Date.now() - tvSeen < 15000 && Date.now() - connectedAt < 9000); // لو فيه شاشة عرض متصلة ننتظرها ترسل لعبتها
       if (!waiting) { S = create("grid", GRID_DEFAULTS()); setTimeout(commit, 0); return ""; } // ما فيه لعبة → نفتح لعبة بالإعدادات الافتراضية على طول
       if (waiting) return `<div class="page">${NAV("مدير اللعبة", TOOLS())}<div class="card center-card"><span class="art">⟦crown⟧</span><h2>جاري فتح اللعبة…</h2><p class="sub">الرمز <b dir="ltr">${room}</b> — ثواني وتصير مدير اللعبة</p><div class="loader"><i></i><i></i><i></i></div></div></div>`;
       return `<div class="page">${NAV("مدير اللعبة", TOOLS(`<button data-a="link">⟦qr⟧</button>`))}<div class="card"><h2>إعداد التحدي</h2><p class="sub">ما لقينا لعبة شغالة بالرمز <b dir="ltr">${room}</b>، جهّز لعبة جديدة</p>${gridForm(prefs("grid"), true)}</div>${ui.link ? linkModal() : ""}</div>`;
