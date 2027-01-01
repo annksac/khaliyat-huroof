@@ -630,3 +630,8 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .quick button.rec{border-color:#2e9d4a;position:relative}
 .quick button i{display:block;font-style:normal;font-size:10px;font-weight:800;color:#1f7a35;line-height:1}
 .quick button.on i{color:#fff}
+
+/* صورة الجواب فوق الجواب */
+.ansimg{display:block;margin:4px auto 0;max-width:min(100%,420px);max-height:min(30vh,260px);width:auto;height:auto;object-fit:contain;border:1.5px solid var(--line);background:white;padding:4px;animation:rise .3s}
+.tv .ansimg{max-height:min(32vh,340px);max-width:min(100%,560px)}
+.panel .ansimg,.bellpage .ansimg{max-height:180px}

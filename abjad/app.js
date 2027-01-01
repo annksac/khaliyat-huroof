@@ -618,7 +618,11 @@ const FEED = `mailto:${MAIL}?subject=${encodeURIComponent("شاركنا رأيك
 const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">⟦book⟧ بنك الأسئلة</a> · <a href="${FEED}">⟦msg⟧ شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">⟦mail⟧ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ⟦ext⟧</a></div></footer>`;
 const timeTag = (x) => (x && x.dur ? `<span class="time" data-timer>⟦timer⟧ ${ar(Math.ceil(remain(x)))}</span>` : "");
 const barTag = (x) => (x && x.dur ? `<div class="bar"><i data-bar></i></div>` : "");
-const solTag = (qi) => `<div class="sol"><small>الجواب</small>${esc(Q[qi][2])}</div>`;
+// صورة الجواب (مختارة ومراجعة، من ويكيبيديا) تظهر فوق الجواب وقت كشفه — مو كل الأجوبة لها صورة
+let IMGS = {};
+fetch("images.json?v=1").then((r) => r.json()).then((j) => { IMGS = j || {}; render.last = null; render(); }).catch(() => {});
+const ansImg = (qi) => { const u = IMGS[Q[qi][5]]; return u ? `<img class="ansimg" src="${esc(u)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""; };
+const solTag = (qi) => `${ansImg(qi)}<div class="sol"><small>الجواب</small>${esc(Q[qi][2])}</div>`;
 const flagBtn = (qi) => `<button class="flag" data-a="report" data-q="${qi}">⟦flag⟧ بلاغ</button>`;
 const stat = (ok, yes, no) => `<span class="status tvstat${ok ? " ok" : ""}"><i></i><span>${ok ? yes : no}</span></span>`;
 
