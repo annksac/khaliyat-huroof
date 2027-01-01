@@ -568,3 +568,18 @@ button.bellx:active .disc{transform:scale(.92)}
   .tvg .qrcard b{font-size:12px;padding:6px 4px}.tvg .qrcard small{display:none}
   .tvg .qrcard a.qr{width:100%;display:block;padding:0 6px}.tvg .qrcard a.qr svg{width:100%;height:auto;display:block}.tvg .qrcard b svg.ic{width:14px;height:14px}
 }
+/* ── أجوبة الفرق المكتوبة من جوالات الجرس ── */
+.ansrow{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:4px}
+.ansbox{border:2px solid var(--line);border-top:6px solid var(--c1);padding:8px 12px;display:grid;gap:2px;text-align:center;background:white;min-height:64px}
+.ansbox.t2{border-top-color:var(--c2)}
+.ansbox b{font-size:clamp(14px,1.2vw,20px)}.ansbox.t1 b{color:var(--k1)}.ansbox.t2 b{color:var(--k2)}
+.ansbox span{font-size:clamp(16px,1.6vw,28px);font-weight:800;color:var(--muted);display:flex;gap:6px;align-items:center;justify-content:center;overflow-wrap:anywhere}
+.ansbox.good{background:#eefbe9;border-color:#2e9d4a}.ansbox.good span{color:#1f7a35}
+.ansbox.bad{background:#fff1f1}.ansbox.bad span{color:#c0262d}
+.flash{position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:60;width:max-content;flex-wrap:wrap;justify-content:center;text-align:center;background:white;border:2px solid var(--line);box-shadow:0 14px 40px #0b1f7a33;padding:12px 20px;font-size:clamp(16px,1.6vw,26px);font-weight:800;display:flex;gap:8px;align-items:center;max-width:94vw;animation:rise .25s}
+.flash.good{border-color:#2e9d4a;color:#1f7a35}.flash.bad{border-color:#d33;color:#c0262d}
+.flash span{color:var(--ink)}
+.lockmsg{display:flex;gap:6px;align-items:center;justify-content:center;font-weight:700}
+.bellpage .checkform{margin-top:6px}
+
+@media(max-width:700px){.flash{top:72px;font-size:15px;padding:10px 14px}}
