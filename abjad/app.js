@@ -480,7 +480,7 @@ const flagBtn = (qi) => `<button class="flag" data-a="report" data-q="${qi}">⟦
 const stat = (ok, yes, no) => `<span class="status${ok ? " ok" : ""}"><i></i>${ok ? yes : no}</span>`;
 
 function hexPts(cx, cy, r) { const p = []; for (let k = 0; k < 6; k++) { const a = (Math.PI / 180) * (60 * k - 90); p.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`); } return p.join(" "); }
-const GEO = (N) => { const r = 50, w = Math.sqrt(3) * r, bw = N * w + w / 2, bh = 2 * r + (N - 1) * 1.5 * r, band = 28, pad = 18, off = band + pad; return { r, w, off, band, VW: bw + 2 * off, VH: bh + 2 * off }; };
+const GEO = (N) => { const r = 50, w = Math.sqrt(3) * r, bw = N * w + w / 2, bh = 2 * r + (N - 1) * 1.5 * r, band = 26, pad = 8, off = band + pad; return { r, w, off, band, VW: bw + 2 * off, VH: bh + 2 * off }; };
 function boardSVG(B, tap) {
   const N = B.size, { r, w, off, VW, VH, band: b } = GEO(N);
   const route = new Set(B.win?.path || []), cur = B.cur?.cell;
