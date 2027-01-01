@@ -39,11 +39,11 @@ const ls = {
 const rnd = () => { try { return crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296; } catch { return Math.random(); } };
 const rid = () => Math.random().toString(36).slice(2, 8);
 const shuffle = (a, r = rnd) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (s) => String(s ?? "").replace(/⟦[a-z]+⟧\s?/g, "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ar = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 const norm = (s) => String(s).replace(/[\u064B-\u0652\u0640\u0670]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").toLowerCase();
 let me = ls.get("abjad:id"); if (!me) { me = rid() + rid(); ls.set("abjad:id", me); }
-function toast(t) { $toast.textContent = t; $toast.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => $toast.classList.remove("on"), 2600); }
+function toast(t) { $toast.textContent = untok(t); $toast.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => $toast.classList.remove("on"), 2600); }
 function qrSvg(text) {
   try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag({ scalable: true, margin: 1 }); }
   catch { return `<div style="direction:ltr;word-break:break-all;padding:1em">${esc(text)}</div>`; }
@@ -51,6 +51,53 @@ function qrSvg(text) {
 const qrLink = (url, label) => `<a class="qr" href="${esc(url)}" target="_blank" rel="noopener" title="${esc(label || "افتح")}">${qrSvg(url)}</a>`;
 function newCode() { const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c = ""; for (let i = 0; i < 4; i++) c += abc[Math.floor(rnd() * abc.length)]; return c; }
 const BELL_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/></svg>`;
+
+// ── الأيقونات (Lucide — رخصة ISC) ──────────────────────────────────────────
+const SPK = '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>';
+const IC = {
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  vol: SPK + '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+  mute: SPK + '<line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
+  max: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  qr: '<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  crown: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/>',
+  hex: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  users: '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
+  cal: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/><path d="M8 18h.01"/><path d="M12 18h.01"/><path d="M16 18h.01"/>',
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  redo: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+  pen: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  cog: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  tv: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  door: '<path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+  arrow: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3" fill="currentColor"/>',
+  updown: '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
+  leftright: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c2 0 2 2 2 2"/>',
+  dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+  ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+};
+const I = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ""}</svg>`;
+const icons = (h) => h.replace(/⟦([a-z]+)⟧/g, (m, n) => I(n));
+const untok = (h) => String(h).replace(/⟦[a-z]+⟧\s?/g, "");
 
 // ── ألوان الفرق ─────────────────────────────────────────────────────────
 const hexRgb = (h) => { const n = parseInt(String(h).replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -65,7 +112,8 @@ function applyColors(cols) {
     const light = lum(c) > 0.55;
     st.setProperty(`--c${i + 1}`, c);
     st.setProperty(`--t${i + 1}`, light ? "#10215e" : "#ffffff"); // لون الكتابة فوق لون الفريق
-    st.setProperty(`--k${i + 1}`, light ? shade(c, 0.5) : c); // لون الفريق كتابةً على أبيض
+    st.setProperty(`--k${i + 1}`, c); // كتابة الفريق بنفس لونه بالضبط
+    st.setProperty(`--d${i + 1}`, shade(c, 0.35)); // ظل أغمق للحدود والظلال
   });
 }
 
@@ -374,7 +422,7 @@ function settleRings() {
     if (S.mode === "room" && m.t === "buzz" && R.buzz(S, m.id, m.at)) { hostAlert(S.players.find((x) => x.id === m.id)?.name || "لاعب"); commit(); return; }
   }
 }
-function hostAlert(who, name) { ding(); buzzMe([250, 80, 250]); toast(`🔔 ${who}${name ? " — " + name : ""} ضغط أسرع`); }
+function hostAlert(who, name) { ding(); buzzMe([250, 80, 250]); toast(`⟦bell⟧ ${who}${name ? " — " + name : ""} ضغط أسرع`); }
 function netUI() {
   const hostGone = ["tv", "bell", "player"].includes(role) && V?.host && hostSeen > 0 && Date.now() - hostSeen > 30000;
   $net.textContent = room && !online ? "ما فيه اتصال بالإنترنت… نحاول" : hostGone ? "جوال مدير اللعبة مو متصل — ننتظره" : "";
@@ -383,13 +431,13 @@ function netUI() {
 
 // ── أجزاء الواجهة ────────────────────────────────────────────────────────
 const NAV = (title, tools = "") => `<header><nav class="wrap"><a class="logo" href="${base}">أبجد<span>✦</span></a>${title ? `<div class="navtitle">${title}</div>` : ""}<div class="tools">${tools}</div></nav></header>`;
-const TOOLS = (extra = "") => `${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "🔇" : "🔊"}</button><button data-a="full" title="ملء الشاشة">⛶</button><button data-a="home" title="الرئيسية">⌂</button>`;
+const TOOLS = (extra = "") => `${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
 const FEED = `mailto:${MAIL}?subject=${encodeURIComponent("شاركنا رأيك — أبجد")}`;
-const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">📖 بنك الأسئلة</a> · <a href="${FEED}">💬 شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">✉ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ↗</a></div></footer>`;
-const timeTag = (x) => (x && x.dur ? `<span class="time" data-timer>⏱ ${ar(Math.ceil(remain(x)))}</span>` : "");
+const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">⟦book⟧ بنك الأسئلة</a> · <a href="${FEED}">⟦msg⟧ شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">⟦mail⟧ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ⟦ext⟧</a></div></footer>`;
+const timeTag = (x) => (x && x.dur ? `<span class="time" data-timer>⟦timer⟧ ${ar(Math.ceil(remain(x)))}</span>` : "");
 const barTag = (x) => (x && x.dur ? `<div class="bar"><i data-bar></i></div>` : "");
 const solTag = (qi) => `<div class="sol"><small>الجواب</small>${esc(Q[qi][2])}</div>`;
-const flagBtn = (qi) => `<button class="flag" data-a="report" data-q="${qi}">⚑ بلاغ</button>`;
+const flagBtn = (qi) => `<button class="flag" data-a="report" data-q="${qi}">⟦flag⟧ بلاغ</button>`;
 const stat = (ok, yes, no) => `<span class="status${ok ? " ok" : ""}"><i></i>${ok ? yes : no}</span>`;
 
 function hexPts(cx, cy, r) { const p = []; for (let k = 0; k < 6; k++) { const a = (Math.PI / 180) * (60 * k - 90); p.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`); } return p.join(" "); }
@@ -412,10 +460,10 @@ const frame = (B, tap) => `<div class="frame" style="--ar:${ratio(B.size)}">${bo
 function teamCard(B, t, tap) {
   const attrs = tap ? ` data-a="turn" data-t="${t}"` : "", tag = tap ? "button" : "div";
   const cells = B.owner.filter((o) => o === t + 1).length;
-  return `<${tag} class="team team${t + 1}${B.turn === t && !B.win ? " current" : ""}"${attrs}><strong>${esc(B.names[t])}</strong><b>${ar(B.score[t])}</b><span>${t === 0 ? "⇅ من أعلى لأسفل" : "⇆ من اليمين لليسار"}</span><em class="mini">⬡ ${ar(cells)} · 🏆 ${ar(B.rounds[t])}</em></${tag}>`;
+  return `<${tag} class="team team${t + 1}${B.turn === t && !B.win ? " current" : ""}"${attrs}><strong>${esc(B.names[t])}</strong><b>${ar(B.score[t])}</b><span>${t === 0 ? "⟦updown⟧ من أعلى لأسفل" : "⟦leftright⟧ من اليمين لليسار"}</span><em class="mini">⟦hex⟧ ${ar(cells)} · ⟦trophy⟧ ${ar(B.rounds[t])}</em></${tag}>`;
 }
 function headline(B) {
-  if (B.win) return `<div class="win">🏆 فاز فريق <em class="ink${B.win.team + 1}">${esc(B.names[B.win.team])}</em>! 🏆</div><small>الجولة ${ar(B.round)}</small>`;
+  if (B.win) return `<div class="win">⟦trophy⟧ فاز فريق <em class="ink${B.win.team + 1}">${esc(B.names[B.win.team])}</em>! ⟦trophy⟧</div><small>الجولة ${ar(B.round)}</small>`;
   const L = B.cur ? B.letters[B.cur.cell] : "";
   return `<h2>دور <em class="ink${B.turn + 1}">${esc(B.names[B.turn])}</em></h2><small>${L ? "سؤال حرف «" + L + "»" : "اختر حرفًا من اللوحة"} · الجولة ${ar(B.round)}</small>`;
 }
@@ -434,19 +482,19 @@ function ringCircle(B, big) {
 }
 function qhead(B, c) {
   const team = c.ring ? c.ring.team : c.by, L = B.letters[c.cell];
-  const lab = !B.bells ? esc(B.names[c.by]) : c.ring ? (c.ring.pass ? "الفرصة لفريق " : "سبق بالجرس · ") + esc(B.names[c.ring.team]) : c.tried.length === 1 ? "الفرصة لفريق " + esc(B.names[1 - c.tried[0]]) : "جرس الفريقين";
+  const lab = c.rev ? "انكشف الجواب" : !B.bells ? esc(B.names[c.by]) : c.ring ? (c.ring.pass ? "الفرصة لفريق " : "سبق بالجرس · ") + esc(B.names[c.ring.team]) : c.tried.length === 1 ? "الفرصة لفريق " + esc(B.names[1 - c.tried[0]]) : "جرس الفريقين";
   return `<div class="qhead"><span class="lt t${team + 1}">${esc(L)}</span><span>${lab}<br><span class="cat">${esc(CATS[Q[c.qi][3]])}</span></span>${c.ring || c.rev ? "" : timeTag(c)}</div>`;
 }
 // أزرار الحكم بعد الجرس (للمدير وللشاشة الواحدة)
 function ringControls(B) {
   const c = B.cur, r = c.ring, n = esc(B.names[r.team]), over = r.dur && remain(r) <= 0;
-  if (r.pass) return `<div class="judgebox"><p>الفرصة لفريق <b class="ink${r.team + 1}">${n}</b> (وقت مفتوح)</p><div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">✔ جاوبوا صح</button><button class="btn red" data-a="nobody">✗ ما أحد جاوب — اكشف الجواب</button></div></div>`;
+  if (r.pass) return `<div class="judgebox"><p>الفرصة لفريق <b class="ink${r.team + 1}">${n}</b> (وقت مفتوح)</p><div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">⟦check⟧ جاوبوا صح</button><button class="btn red" data-a="nobody">⟦x⟧ ما أحد جاوب — اكشف الجواب</button></div></div>`;
   return `<div class="judgebox${over ? " over" : ""}"><p>${over ? `انتهى وقت <b class="ink${r.team + 1}">${n}</b> — هل جاوبوا صح؟` : `<b class="ink${r.team + 1}">${n}</b> ضغطوا الجرس — ينتظرون جوابهم`}</p>
-    <div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">✔ جاوبوا صح</button><button class="btn red" data-a="pass">✗ ${over ? "ما جاوبوا" : "خطأ"} — الفرصة للفريق الثاني</button></div></div>`;
+    <div class="pair"><button class="btn t${r.team + 1}" data-a="decide" data-t="${r.team}">⟦check⟧ جاوبوا صح</button><button class="btn red" data-a="pass">⟦x⟧ ${over ? "ما جاوبوا" : "خطأ"} — الفرصة للفريق الثاني</button></div></div>`;
 }
 
 // ── الصفحة الرئيسية ──────────────────────────────────────────────────────
-const ICONS = { grid: "⬡", speed: "⚡", room: "👥", daily: "📅" };
+const ICONS = { grid: "⟦hex⟧", speed: "⟦zap⟧", room: "⟦users⟧", daily: "⟦cal⟧" };
 const STEPS = `<div class="steps">
   <div><b>١</b><article><h3>قسّموا الفرق</h3><p>الأزرق يصل أعلى اللوحة بأسفلها، والأخضر يصل اليمين باليسار.</p></article></div>
   <div><b>٢</b><article><h3>اختاروا حرفًا</h3><p>يختار الفريق حرفًا ويجيب عن سؤال تبدأ إجابته بهذا الحرف.</p></article></div>
@@ -460,16 +508,16 @@ function pageHome() {
       <div class="eyebrow"><span></span>أسئلة الحروف</div>
       <h1>من الألف <em>إلى الياء</em></h1>
       <p>اختبر سرعة بديهتك أو اجمع أهلك وأصدقاءك في تحديات أبجد.</p>
-      <div class="actions"><a class="btn green" href="#games">▶ اختر تحدّيك</a>${cont ? `<a class="btn ghost" href="#board">تابع الجولة ←</a>` : `<a class="btn ghost" href="#join">🚪 انضم لمجلس</a>`}</div>
-      <div class="facts"><span>📖 ١٬٦٨٠ سؤالًا</span><i></i><span>⬡ ٢٨ حرفًا</span><i></i><span>👥 ٤ تحديات</span></div>
+      <div class="actions"><a class="btn green" href="#games">⟦play⟧ اختر تحدّيك</a>${cont ? `<a class="btn ghost" href="#board">تابع الجولة ⟦arrow⟧</a>` : `<a class="btn ghost" href="#join">⟦door⟧ انضم لمجلس</a>`}</div>
+      <div class="facts"><span>⟦book⟧ ١٬٦٨٠ سؤالًا</span><i></i><span>⟦hex⟧ ٢٨ حرفًا</span><i></i><span>⟦users⟧ ٤ تحديات</span></div>
     </article>
     <div class="cover">${["أ", "ب", "ج", "د"].map((l, i) => `<a href="#setup" class="tile t${i}" tabindex="-1" aria-label="بدء التحدي">${l}</a>`).join("")}</div>
   </div></section></div>
   <section class="sec wrap" id="games">
     <h2>اختر تحدّيك</h2>
-    <div class="choices four">${[["grid", "#setup"], ["speed", "#speed"], ["room", "#room"], ["daily", "#daily"]].map(([k, h]) => `<a class="choice" href="${h}"><span class="ic">${ICONS[k]}</span><h3>${TITLES[k]}</h3><p>${DESCS[k]}</p><span class="go">←</span></a>`).join("")}</div>
+    <div class="choices four">${[["grid", "#setup"], ["speed", "#speed"], ["room", "#room"], ["daily", "#daily"]].map(([k, h]) => `<a class="choice" href="${h}"><span class="icbox">${ICONS[k]}</span><h3>${TITLES[k]}</h3><p>${DESCS[k]}</p><span class="go">⟦arrow⟧</span></a>`).join("")}</div>
     <p class="note" style="margin-top:14px">تحدي الحروف والمجالس تقدر تلعبها على شاشة واحدة، أو بشاشة عرض وجوالات مربوطة بالباركود. وسرعة البديهة تقدر تعرضها على شاشة ثانية.</p>
-    <div class="center" style="margin-top:8px"><a class="linkbtn" href="#screens">⧉ عندي رمز من جهاز ثاني</a></div>
+    <div class="center" style="margin-top:8px"><a class="linkbtn" href="#screens">⟦qr⟧ عندي رمز من جهاز ثاني</a></div>
   </section>
   <section class="sec wrap how" id="how"><h2>كيف تلعب تحدّي الحروف؟</h2>${STEPS}<p class="note" style="margin-top:20px">${HOWNOTE}</p></section>
   ${FOOT}`;
@@ -494,11 +542,11 @@ function gridForm(p, inGame) {
     ${colorFields(cols)}
     <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "أقل · ٢٥ خلية"], [7, "٧ × ٧", "أكثر · ٤٩ خلية"]], p.size)}</div>
     <div class="pair"><label>وقت السؤال${timerSel("timer", p.timer)}</label><label>يبدأ اللعب<select name="first"><option value="0"${p.first === 0 ? " selected" : ""}>الفريق الأول</option><option value="1"${p.first === 1 ? " selected" : ""}>الفريق الثاني</option></select></label></div>
-    <label class="check"><input type="checkbox" name="bells"${p.bells ? " checked" : ""}> 🔔 جرس لكل فريق</label>
+    <label class="check"><input type="checkbox" name="bells"${p.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
     <small class="note" style="margin-top:-12px">أول فريق يضغط الجرس ياخذ وقت إجابة بنفس وقت السؤال، وإذا ما جاوب صح تنتقل الفرصة للفريق الثاني بوقت مفتوح. على شاشة واحدة الجرس على الشاشة، ومع شاشة العرض كل فريق يمسح باركود جرسه (يقدر أكثر من شخص).</small>
     ${showChips(p.show || defShow())}
     ${catChips(p.cats)}
-    <button class="btn wide">ابدأ اللعب ←</button>
+    <button class="btn wide">ابدأ اللعب ⟦arrow⟧</button>
   </form>`;
 }
 function readGrid(f) {
@@ -508,7 +556,7 @@ function readGrid(f) {
 }
 function pageGridSetup() {
   applyColors(prefs("grid").colors);
-  return `<div class="page">${NAV(TITLES.grid, TOOLS())}<div class="card"><span class="art">⬡<b>أ</b></span><h2>إعداد التحدي</h2><p class="sub">فريقان وحكم — على شاشة واحدة أو بجوال وشاشة عرض</p>${gridForm(prefs("grid"))}
+  return `<div class="page">${NAV(TITLES.grid, TOOLS())}<div class="card"><span class="art">⟦hex⟧<b>أ</b></span><h2>إعداد التحدي</h2><p class="sub">فريقان وحكم — على شاشة واحدة أو بجوال وشاشة عرض</p>${gridForm(prefs("grid"))}
     <div class="or">أو</div><div class="pair"><a class="btn line sm" href="#screens">عندي رمز من جهاز ثاني</a><button class="btn line sm" data-a="howModal">طريقة اللعب</button></div></div></div>`;
 }
 function pageScreens() {
@@ -525,26 +573,26 @@ function pageScreens() {
 function gridQuestionBox(B, who) { // who: local | host
   const c = B.cur, qtext = who === "host" && !B.show.ctl ? `<p class="note">نص السؤال مخفي على جوالك حسب الإعدادات</p>` : `<div class="qtext">${esc(Q[c.qi][1])}</div>`;
   let mid = "";
-  if (c.rev) mid = `${solTag(c.qi)}<p>من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">✔ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">✔ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">✗ لا أحد</button></div>`;
+  if (c.rev) mid = `${solTag(c.qi)}<p>من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div>`;
   else if (B.bells && c.ring) mid = `${who === "host" ? solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس") : ""}${ringCircle(B)}${ringControls(B)}`;
   else if (B.bells) {
     mid = `${who === "host" ? solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس") : ""}${ringCircle(B)}`;
     if (who === "local") mid += `<div class="pair">${[0, 1].map((t) => `<button class="btn ring t${t + 1}" data-a="ringLocal" data-t="${t}"${c.tried.includes(t) ? " disabled" : ""}>${BELL_SVG} ${esc(B.names[t])}</button>`).join("")}</div>`;
-    mid += `<p class="note" style="margin:0">أو احكم بيدك:</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">✔ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">✔ ${esc(B.names[1])}</button><button class="btn red" data-a="nobody">👁 ما أحد — اكشف الجواب</button></div>`;
+    mid += `<p class="note" style="margin:0">أو احكم بيدك:</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="nobody">⟦eye⟧ ما أحد — اكشف الجواب</button></div>`;
   } else {
-    mid = who === "host" ? `${solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس")}<p class="note" style="margin:0">من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">✔ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">✔ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">✗ لا أحد</button></div><button class="btn line sm" data-a="reveal">👁 اكشف الجواب للجميع</button>` : `<button class="btn wide" data-a="reveal">👁 كشف الإجابة</button>`;
+    mid = who === "host" ? `${solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس")}<p class="note" style="margin:0">من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div><button class="btn line sm" data-a="reveal">⟦eye⟧ اكشف الجواب للجميع</button>` : `<button class="btn wide" data-a="reveal">⟦eye⟧ كشف الإجابة</button>`;
   }
   return `${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}${qtext}<div data-timeup></div>${mid}
-    <div class="row"><button class="linkbtn" data-a="other">⟳ سؤال ثاني لنفس الحرف</button>${gTimer(c) ? `<button class="linkbtn" data-a="retime">⏱ أعد الوقت</button>` : ""}${c.rev && who === "host" ? `<button class="linkbtn" data-a="reveal">🙈 أخفِ الجواب</button>` : ""}<button class="linkbtn" data-a="close">إغلاق بدون حكم</button>${flagBtn(c.qi)}</div>`;
+    <div class="row"><button class="linkbtn" data-a="other">⟦redo⟧ سؤال ثاني لنفس الحرف</button>${gTimer(c) ? `<button class="linkbtn" data-a="retime">⟦timer⟧ أعد الوقت</button>` : ""}${c.rev && who === "host" ? `<button class="linkbtn" data-a="reveal">⟦eyeoff⟧ أخفِ الجواب</button>` : ""}<button class="linkbtn" data-a="close">إغلاق بدون حكم</button>${flagBtn(c.qi)}</div>`;
 }
 function pageGridLocal() {
   if (!S || S.mode !== "grid") { location.hash = "#setup"; return ""; }
   const B = S;
   const modal = B.cur ? `<div class="modal"><div class="qbox">${gridQuestionBox(B, "local")}</div></div>` : "";
-  return `<div class="game">${NAV(TITLES.grid, TOOLS(`<button data-a="howModal" title="طريقة اللعب">?</button><button data-a="undo" title="تراجع">↶</button>`))}
+  return `<div class="game">${NAV(TITLES.grid, TOOLS(`<button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
     <div class="arena">${headline(B)}
       <div class="field">${teamCard(B, 0, true)}${frame(B, !B.win)}${teamCard(B, 1, true)}</div>
-      <div class="center">${B.win ? `<button class="btn green" data-a="round">تحدٍّ جديد ←</button>` : ""}<button class="linkbtn" data-a="undo">↶ تراجع عن آخر حكم</button><button class="linkbtn" data-a="panel" data-p="names">✎ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⚙ الإعدادات والألوان</button><a class="linkbtn" href="#setup">⟳ لعبة جديدة</a></div>
+      <div class="center">${B.win ? `<button class="btn green" data-a="round">تحدٍّ جديد ⟦arrow⟧</button>` : ""}<button class="linkbtn" data-a="undo">⟦undo⟧ تراجع عن آخر حكم</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><a class="linkbtn" href="#setup">⟦redo⟧ لعبة جديدة</a></div>
       ${panels()}
     </div>${modal}${cellMenu()}</div>`;
 }
@@ -554,7 +602,7 @@ function panels() {
     return `<div class="panel"><form id="names" class="form">
       <div class="pair"><label class="ink1">اسم الفريق الأول<input name="a" value="${esc(S.names[0])}" maxlength="18"></label><label class="ink2">اسم الفريق الثاني<input name="b" value="${esc(S.names[1])}" maxlength="18"></label></div>
       <div class="fld"><b>النقاط</b><div class="pair">${[0, 1].map((t) => `<div class="stepper"><button type="button" class="btn line sm" data-a="gscore" data-t="${t}" data-d="-1">−</button><b class="ink${t + 1}">${ar(S.score[t])}</b><button type="button" class="btn line sm" data-a="gscore" data-t="${t}" data-d="1">+</button></div>`).join("")}</div></div>
-      <div class="fld"><b>الجولات اللي فاز فيها كل فريق 🏆</b><div class="pair">${[0, 1].map((t) => `<div class="stepper"><button type="button" class="btn line sm" data-a="grounds" data-t="${t}" data-d="-1">−</button><b class="ink${t + 1}">${ar(S.rounds[t])}</b><button type="button" class="btn line sm" data-a="grounds" data-t="${t}" data-d="1">+</button></div>`).join("")}</div></div>
+      <div class="fld"><b>الجولات اللي فاز فيها كل فريق ⟦trophy⟧</b><div class="pair">${[0, 1].map((t) => `<div class="stepper"><button type="button" class="btn line sm" data-a="grounds" data-t="${t}" data-d="-1">−</button><b class="ink${t + 1}">${ar(S.rounds[t])}</b><button type="button" class="btn line sm" data-a="grounds" data-t="${t}" data-d="1">+</button></div>`).join("")}</div></div>
       <p class="note">كل جواب صح يزيد نقطة تلقائيًا، وتقدر تعدّلها بيدك. ولتغيير لون أي خلية ملوّنة اضغط عليها.</p>
       <div class="pair"><button class="btn sm">حفظ الأسماء</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
   }
@@ -562,7 +610,7 @@ function panels() {
     return `<div class="panel"><form id="gset" class="form">
       ${colorFields(S.colors || DEFC)}
       <label>وقت السؤال${timerSel("timer", S.timer)}</label>
-      <label class="check"><input type="checkbox" name="bells"${S.bells ? " checked" : ""}> 🔔 جرس لكل فريق</label>
+      <label class="check"><input type="checkbox" name="bells"${S.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
       ${role === "host" ? showChips(S.show) : ""}
       ${catChips(S.cats)}
       <div class="pair"><button class="btn sm">حفظ</button><button type="button" class="btn line sm" data-a="panel" data-p="">إغلاق</button></div></form></div>`;
@@ -583,25 +631,25 @@ function cellMenu() {
 function pageGridHost() {
   const B = S, c = B.cur, tvOk = Date.now() - tvSeen < 20000, r = c?.ring;
   const panel = c ? `<div class="panel qpanel">${r ? `<div class="alertbar t${r.team + 1}">${BELL_SVG}<span><b>${esc(B.names[r.team])}</b> ${r.pass ? "— الفرصة لهم" : "ضغط أسرع" + (r.name ? " — " + esc(r.name) : "")}</span></div>` : ""}${gridQuestionBox(B, "host")}</div>`
-    : `<div class="panel">${B.win ? `<div class="win" style="font-size:28px">🏆 فاز فريق ${esc(B.names[B.win.team])}!</div><button class="btn green wide" data-a="round">تحدٍّ جديد ←</button>` : `<b>دور ${esc(B.names[B.turn])} — اضغط الحرف اللي يختارونه</b><p class="note">اضغط بطاقة الفريق لتغيير الدور، وأي خلية ملوّنة لتغيير لونها.</p>`}</div>`;
-  return `<div class="game ctl">${NAV("مدير اللعبة", TOOLS(`<button data-a="link" title="الباركودات">⧉</button>`))}
+    : `<div class="panel">${B.win ? `<div class="win" style="font-size:28px">⟦trophy⟧ فاز فريق ${esc(B.names[B.win.team])}!</div><button class="btn green wide" data-a="round">تحدٍّ جديد ⟦arrow⟧</button>` : `<b>دور ${esc(B.names[B.turn])} — اضغط الحرف اللي يختارونه</b><p class="note">اضغط بطاقة الفريق لتغيير الدور، وأي خلية ملوّنة لتغيير لونها.</p>`}</div>`;
+  return `<div class="game ctl">${NAV("مدير اللعبة", TOOLS(`<button data-a="link" title="الباركودات">⟦qr⟧</button>`))}
     <div class="arena"><div class="row" style="align-items:center">${stat(tvOk, "شاشة العرض متصلة", "شاشة العرض مو متصلة")}<span class="note">· رمز <b dir="ltr">${room}</b> · الجولة ${ar(B.round)}</span></div>
       ${c ? panel : ""}
       <div class="field">${teamCard(B, 0, true)}${frame(B, true)}${teamCard(B, 1, true)}</div>
       ${c ? "" : panel}
-      <div class="center"><button class="linkbtn" data-a="undo">↶ تراجع</button><button class="linkbtn" data-a="panel" data-p="names">✎ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⚙ الإعدادات والألوان</button><button class="linkbtn" data-a="round">⟳ جولة جديدة</button><button class="linkbtn" data-a="newGame">✚ لعبة جديدة</button><button class="linkbtn" data-a="link">⧉ الباركودات</button><button class="linkbtn" data-a="becomeTV">🖥 هذا الجهاز شاشة العرض</button></div>
+      <div class="center"><button class="linkbtn" data-a="undo">⟦undo⟧ تراجع</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><button class="linkbtn" data-a="round">⟦redo⟧ جولة جديدة</button><button class="linkbtn" data-a="newGame">⟦plus⟧ لعبة جديدة</button><button class="linkbtn" data-a="link">⟦qr⟧ الباركودات</button><button class="linkbtn" data-a="becomeTV">⟦tv⟧ هذا الجهاز شاشة العرض</button></div>
       ${panels()}
     </div>${cellMenu()}${ui.link ? linkModal() : ""}</div>`;
 }
 function linkModal() {
   const m = S?.mode || urlMode;
-  const items = [["🖥 شاشة العرض", link.tv(room, m)]];
-  if (m === "grid") items.push([`🔔 جرس ${esc(S?.names?.[0] || "الفريق الأول")}`, link.bell(0)], [`🔔 جرس ${esc(S?.names?.[1] || "الفريق الثاني")}`, link.bell(1)]);
-  if (m === "room") items.push(["🚪 انضمام اللاعبين", link.player()]);
+  const items = [["⟦tv⟧ شاشة العرض", link.tv(room, m)]];
+  if (m === "grid") items.push([`⟦bell⟧ جرس ${esc(S?.names?.[0] || "الفريق الأول")}`, link.bell(0)], [`⟦bell⟧ جرس ${esc(S?.names?.[1] || "الفريق الثاني")}`, link.bell(1)]);
+  if (m === "room") items.push(["⟦door⟧ انضمام اللاعبين", link.player()]);
   return `<div class="modal" data-a="linkClose"><div class="qbox" data-stop>
     <h3>ربط الأجهزة · الرمز <span class="bigcode sm">${room}</span></h3>
-    <p class="note">امسح الباركود بكاميرا الجهاز الثاني، أو اضغط عليه يفتح هنا. أو من أي جهاز: افتح الموقع ← «عندي رمز من جهاز ثاني» ← اكتب الرمز.</p>
-    <div class="linkgrid">${items.map(([l, u]) => `<div class="qrcard"><b>${l}</b>${qrLink(u, l)}<button class="linkbtn" data-a="copy" data-u="${esc(u)}">نسخ الرابط</button></div>`).join("")}</div>
+    <p class="note">امسح الباركود بكاميرا الجهاز الثاني، أو اضغط عليه يفتح هنا. أو من أي جهاز: افتح الموقع ⟦arrow⟧ «عندي رمز من جهاز ثاني» ⟦arrow⟧ اكتب الرمز.</p>
+    <div class="linkgrid">${items.map(([l, u]) => `<div class="qrcard"><b>${l}</b>${qrLink(u, l)}<button class="linkbtn" data-a="copy" data-u="${esc(u)}">⟦copy⟧ نسخ الرابط</button></div>`).join("")}</div>
     <button class="btn line sm" data-a="linkClose">إغلاق</button>
   </div></div>`;
 }
@@ -611,8 +659,8 @@ function placeholder() { const p = prefs("grid"); return { size: p.size, names: 
 function qrSide(B, waiting) {
   if (ui.hideQR && !waiting) return "";
   return `<aside class="qrs">
-    <div class="qrcard host"><b>👑 مدير اللعبة</b>${qrLink(link.host(room, "grid"), "مدير اللعبة")}<small>امسحه بجوالك أو اضغط عليه</small></div>
-    ${[0, 1].map((t) => `<div class="qrcard t${t + 1}"><b>🔔 جرس ${esc(B.names[t])}</b>${qrLink(link.bell(t), "جرس " + B.names[t])}<small>يقدر أكثر من شخص بالفريق</small></div>`).join("")}
+    <div class="qrcard host"><b>⟦crown⟧ مدير اللعبة</b>${qrLink(link.host(room, "grid"), "مدير اللعبة")}<small>امسحه بجوالك أو اضغط عليه</small></div>
+    ${[0, 1].map((t) => `<div class="qrcard t${t + 1}"><b>⟦bell⟧ جرس ${esc(B.names[t])}</b>${qrLink(link.bell(t), "جرس " + B.names[t])}<small>يقدر أكثر من شخص بالفريق</small></div>`).join("")}
   </aside>`;
 }
 function pageGridTV() {
@@ -626,7 +674,7 @@ function pageGridTV() {
       <div data-timeup></div>${c.rev ? solTag(c.qi) : ""}${ringCircle(B, true)}
     </div></div>`;
   }
-  return `<div class="game tvgame">${NAV(TITLES.grid, TOOLS(`<button data-a="qrToggle" title="إظهار/إخفاء الباركودات">▦</button>`))}
+  return `<div class="game tvgame">${NAV(TITLES.grid, TOOLS(`<button data-a="qrToggle" title="إظهار/إخفاء الباركودات">⟦qr⟧</button>`))}
     <div class="tvg${ui.hideQR && !waiting ? " noqr" : ""}">
       ${qrSide(B, waiting)}
       <div class="mid">${waiting ? `<h2>بانتظار مدير اللعبة</h2><small>امسح باركود «مدير اللعبة» بجوالك أو اضغط عليه · الرمز <b dir="ltr">${room}</b></small>` : headline(B)}${frame(B, false)}</div>
@@ -663,23 +711,23 @@ function pageBell() {
 // ── تحدي المجالس ─────────────────────────────────────────────────────────
 function pageRoomSetup() {
   const p = prefs("room");
-  return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><span class="art">👥</span><h2>${TITLES.room}</h2><p class="sub">${DESCS.room}</p>
+  return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><span class="art">⟦users⟧</span><h2>${TITLES.room}</h2><p class="sub">${DESCS.room}</p>
     <form id="roomSetup" class="form">
       <label class="check"><input name="teams" type="checkbox"${p.teams ? " checked" : ""}> اللعب بفريقين</label>
       <div class="pair"><label>وقت السؤال${timerSel("seconds", p.seconds, [10, 15, 20, 30, 45, 60, 90])}</label><label>عدد الأسئلة<select name="total">${[5, 10, 15, 20].map((v) => `<option value="${v}"${+p.total === v ? " selected" : ""}>${ar(v)}</option>`).join("")}</select></label></div>
       ${showChips(p.show || defShow(), "جوالات اللاعبين")}
       ${catChips(p.cats)}
-      <button class="btn wide">أنشئ مجلسًا ←</button>
+      <button class="btn wide">أنشئ مجلسًا ⟦arrow⟧</button>
       <a class="linkbtn" href="#join">انضم برمز المجلس</a>
     </form></div></div>`;
 }
 function pageJoin() {
   const code = (location.hash.split("/")[1] || "").toUpperCase();
-  return `<div class="page">${NAV(TITLES.room, TOOLS())}<form id="join" class="card form"><span class="art">👥</span><h2>انضم لمجلس</h2>
+  return `<div class="page">${NAV(TITLES.room, TOOLS())}<form id="join" class="card form"><span class="art">⟦users⟧</span><h2>انضم لمجلس</h2>
     <label>رمز المجلس<input class="codein" name="code" value="${esc(code)}" placeholder="ABCD" maxlength="6" autocapitalize="characters" required></label>
     <label>اسمك في اللعبة<input name="name" value="${esc(ls.get("abjad:myname") || "")}" maxlength="24" required></label>
     <label>فريقك في اللعب الجماعي<select name="team"><option value="0">الأزرق</option><option value="1">الأخضر</option></select></label>
-    <button class="btn">دخول المجلس ←</button></form></div>`;
+    <button class="btn">دخول المجلس ⟦arrow⟧</button></form></div>`;
 }
 const pName = (X, id) => esc(X.players.find((p) => p.id === id)?.name || "لاعب");
 function scoresBox(X, host) {
@@ -693,7 +741,7 @@ function scoresBox(X, host) {
   if (X.phase === "done") {
     const list = X.teams ? [0, 1].map((t) => ({ n: "فريق " + (t ? "الأخضر" : "الأزرق"), s: X.players.filter((p) => p.team === t).reduce((s, p) => s + p.score, 0) })) : X.players.map((p) => ({ n: p.name, s: p.score }));
     const top = Math.max(...list.map((x) => x.s));
-    win = `<h2>${list.filter((x) => x.s === top).map((x) => esc(x.n)).join(" و ")} 🏆</h2>`;
+    win = `<h2>${list.filter((x) => x.s === top).map((x) => esc(x.n)).join(" و ")} ⟦trophy⟧</h2>`;
   }
   return `<div class="scores">${win}${rows}</div>`;
 }
@@ -710,18 +758,18 @@ function pageRoomHost() {
   let body;
   if (X.phase === "lobby") {
     body = `<h2>بانتظار اللاعبين</h2>${qrLink(link.player(), "انضمام")}<p>امسح الرمز بجوالك أو افتح أبجد واختر «انضم لمجلس»</p><span class="bigcode">${room}</span>
-      <div class="plist">${X.players.map((p) => `<span class="${X.teams ? "ink" + (p.team + 1) : ""}">${esc(p.name)} <button class="mini" data-a="kick" data-id="${p.id}" title="إخراج">×</button></span>`).join("") || `<small>ما انضم أحد للحين</small>`}</div>
-      <button class="btn" data-a="rnext"${X.players.length ? "" : " disabled"}>ابدأ الجولة ←</button>`;
+      <div class="plist">${X.players.map((p) => `<span class="${X.teams ? "ink" + (p.team + 1) : ""}">${esc(p.name)} <button class="mini" data-a="kick" data-id="${p.id}" title="إخراج">⟦x⟧</button></span>`).join("") || `<small>ما انضم أحد للحين</small>`}</div>
+      <button class="btn" data-a="rnext"${X.players.length ? "" : " disabled"}>ابدأ الجولة ⟦arrow⟧</button>`;
   } else if (X.phase !== "done") {
     const qi = X.qs[X.index];
     body = roomQ(X, "host");
-    if (X.phase === "ask") body += `<div data-timeup></div><button class="btn" data-a="rreveal">👁 كشف الإجابة</button><button class="linkbtn" data-a="rnext">تخطَّ السؤال ←</button>`;
-    if (X.phase === "judge") body += `<div class="alertbar t1">${BELL_SVG}<span><b>${pName(X, X.buzz)}</b> سبق بالجرس</span></div>${X.jr ? solTag(qi) : `<button class="btn" data-a="rjr">👁 كشف الإجابة للحكم</button>`}<div class="pair"><button class="btn green" data-a="rjudge" data-ok="1">✔ صحيحة</button><button class="btn" data-a="rjudge" data-ok="0">✗ خاطئة</button></div>`;
-    if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}<button class="btn" data-a="rnext">${X.index + 1 === X.total ? "النتيجة النهائية" : "السؤال التالي"} ←</button>`;
+    if (X.phase === "ask") body += `<div data-timeup></div><button class="btn" data-a="rreveal">⟦eye⟧ كشف الإجابة</button><button class="linkbtn" data-a="rnext">تخطَّ السؤال ⟦arrow⟧</button>`;
+    if (X.phase === "judge") body += `<div class="alertbar t1">${BELL_SVG}<span><b>${pName(X, X.buzz)}</b> سبق بالجرس</span></div>${X.jr ? solTag(qi) : `<button class="btn" data-a="rjr">⟦eye⟧ كشف الإجابة للحكم</button>`}<div class="pair"><button class="btn green" data-a="rjudge" data-ok="1">⟦check⟧ صحيحة</button><button class="btn" data-a="rjudge" data-ok="0">⟦x⟧ خاطئة</button></div>`;
+    if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}<button class="btn" data-a="rnext">${X.index + 1 === X.total ? "النتيجة النهائية" : "السؤال التالي"} ⟦arrow⟧</button>`;
     body += flagBtn(qi);
-  } else body = `<div class="win">🏆 نتيجة التحدي</div><button class="btn" data-a="newRoom">مجلس جديد</button>`;
-  return `<div class="game">${NAV(TITLES.room, TOOLS(`<button data-a="link" title="الباركودات">⧉</button>`))}<section class="wrap suite"><div class="panel session">
-    <div class="strip"><b>رمز المجلس <bdi>${room}</bdi></b><a href="${esc(link.tv(room, "room"))}" target="_blank" rel="noopener">شاشة العرض ⛶</a>${stat(tvOk, "الشاشة متصلة", "الشاشة مو متصلة")}<button class="linkbtn" data-a="panel" data-p="rset">⚙</button></div>
+  } else body = `<div class="win">⟦trophy⟧ نتيجة التحدي</div><button class="btn" data-a="newRoom">مجلس جديد</button>`;
+  return `<div class="game">${NAV(TITLES.room, TOOLS(`<button data-a="link" title="الباركودات">⟦qr⟧</button>`))}<section class="wrap suite"><div class="panel session">
+    <div class="strip"><b>رمز المجلس <bdi>${room}</bdi></b><a href="${esc(link.tv(room, "room"))}" target="_blank" rel="noopener">شاشة العرض ⟦max⟧</a>${stat(tvOk, "الشاشة متصلة", "الشاشة مو متصلة")}<button class="linkbtn" data-a="panel" data-p="rset">⟦cog⟧</button></div>
     ${panels()}${body}${scoresBox(X, true)}</div></section>${ui.link ? linkModal() : ""}</div>`;
 }
 function pageRoomTV() {
@@ -734,13 +782,13 @@ function pageRoomTV() {
     body = roomQ(X, "tv") + `<div data-timeup></div>`;
     if (X.phase === "judge") body += `<div class="ringc big on t1"><div class="disc">${BELL_SVG}</div><b>${pName(X, X.buzz)}</b><small>سبق بالجرس</small></div>`;
     if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}`;
-  } else body = `<div class="win">🏆 نتيجة التحدي</div>`;
+  } else body = `<div class="win">⟦trophy⟧ نتيجة التحدي</div>`;
   return `<div class="game tvgame">${NAV(TITLES.room, TOOLS())}<section class="wrap suite"><div class="panel session tv">${body}${scoresBox(X, false)}</div></section><div class="roomtag">${room}</div></div>`;
 }
 function pagePlayer() {
   const X = V, mine = X?.players?.find((p) => p.id === me), saved = ls.get(`abjad:joined:${room}`);
   if (!X || X.mode !== "room") return `<div class="game">${NAV(TITLES.room, TOOLS())}<section class="panel narrow">${online ? "بانتظار المضيف…" : "جارٍ فتح المجلس…"}</section></div>`;
-  if (!mine && !saved) return `<div class="game">${NAV(TITLES.room, TOOLS())}<form id="pjoin" class="card form"><h2>انضم للمجلس <bdi>${room}</bdi></h2><label>اسمك في اللعبة<input name="name" value="${esc(ls.get("abjad:myname") || "")}" maxlength="24" required></label>${X.teams ? `<label>فريقك<select name="team"><option value="0">الأزرق</option><option value="1">الأخضر</option></select></label>` : ""}<button class="btn">دخول المجلس ←</button></form></div>`;
+  if (!mine && !saved) return `<div class="game">${NAV(TITLES.room, TOOLS())}<form id="pjoin" class="card form"><h2>انضم للمجلس <bdi>${room}</bdi></h2><label>اسمك في اللعبة<input name="name" value="${esc(ls.get("abjad:myname") || "")}" maxlength="24" required></label>${X.teams ? `<label>فريقك<select name="team"><option value="0">الأزرق</option><option value="1">الأخضر</option></select></label>` : ""}<button class="btn">دخول المجلس ⟦arrow⟧</button></form></div>`;
   if (!mine && X.phase !== "done") { clearTimeout(pagePlayer.t); pagePlayer.t = setTimeout(() => pub("a", { t: "join", id: me, name: saved.name, team: saved.team }), 80); }
   let body = `<div class="strip"><b>رمز المجلس <bdi>${room}</bdi></b><span>${esc(mine?.name || saved?.name || "")}</span></div>`;
   if (X.phase === "lobby") body += `<h2>انضممت للمجلس</h2><p>انتظر المضيف ليبدأ الجولة</p>`;
@@ -750,7 +798,7 @@ function pagePlayer() {
     if (X.phase === "ask") { const bl = X.blocked.includes(me), left = remain(X) > 0, pressed = ui.rang === X.t0; body += `<button class="buzz" data-a="pbuzz"${!bl && left && !pressed ? "" : " disabled"}>${BELL_SVG}<span>${bl ? "انتظر الجولة التالية" : !left ? "انتهى الوقت" : pressed ? "ضغطت! ننتظر…" : "اضغط للإجابة"}</span></button>`; }
     if (X.phase === "judge") body += `<h2 class="${X.buzz === me ? "ok" : ""}">${X.buzz === me ? "دورك، جاوب الآن" : pName(X, X.buzz) + " سبق بالجرس"}</h2>`;
     if (X.phase === "shown") body += `${X.last ? `<b class="ok">إجابة صحيحة · ${pName(X, X.last.id)} +${ar(X.last.pts)}</b>` : ""}${solTag(qi)}`;
-  } else body += `<div class="win">🏆 نتيجة التحدي</div>`;
+  } else body += `<div class="win">⟦trophy⟧ نتيجة التحدي</div>`;
   return `<div class="game">${NAV(TITLES.room, TOOLS())}<section class="wrap suite"><div class="panel session">${body}${scoresBox(X, false)}</div></section></div>`;
 }
 
@@ -759,13 +807,13 @@ const LEVELS = [[1, "هادئ"], [2, "سريع · ضعف النقاط"], [3, "خ
 const secsFor = (lv) => [10, 15, 20, 30, 45, 60, 90].filter((o) => (lv === 1 && o >= 30) || (lv === 2 && o > 10 && o <= 20) || (lv === 3 && o === 10));
 function pageSpeedSetup() {
   const p = prefs("speed"), lv = +(ui.lv || p.level), secs = secsFor(lv), sv = secs.includes(+p.seconds) ? p.seconds : [0, 30, 20, 10][lv];
-  return `<div class="page">${NAV(TITLES.speed, TOOLS())}<div class="card"><span class="art">⚡</span><h2>${TITLES.speed}</h2><p class="sub">${DESCS.speed}</p>
+  return `<div class="page">${NAV(TITLES.speed, TOOLS())}<div class="card"><span class="art">⟦zap⟧</span><h2>${TITLES.speed}</h2><p class="sub">${DESCS.speed}</p>
     <form id="speedSetup" class="form">
       <label>الصعوبة<select name="level" id="lvsel">${LEVELS.map(([v, l]) => `<option value="${v}"${lv === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
       <label class="check"><input type="checkbox" name="self"${p.self ? " checked" : ""}> أكشف الإجابة وأقيّم نفسي</label>
       <div class="pair"><label>وقت السؤال<select name="seconds">${secs.map((o) => `<option value="${o}"${+sv === o ? " selected" : ""}>${ar(o)} ثانية</option>`).join("")}</select></label><label>عدد الأسئلة<select name="total">${[5, 10, 15, 20].map((v) => `<option value="${v}"${+p.total === v ? " selected" : ""}>${ar(v)}</option>`).join("")}</select></label></div>
-      <button class="btn wide">ابدأ التحدي ←</button>
-      <small class="note">بعد ما تبدأ تقدر تعرضها على شاشة ثانية من زر ⧉.</small>
+      <button class="btn wide">ابدأ التحدي ⟦arrow⟧</button>
+      <small class="note">بعد ما تبدأ تقدر تعرضها على شاشة ثانية من زر ⟦qr⟧.</small>
     </form></div></div>`;
 }
 function quizBody(X, interactive) {
@@ -775,28 +823,28 @@ function quizBody(X, interactive) {
     <progress max="${X.total}" value="${X.index + 1}"></progress>
     <div class="letterhead"><strong>${q[0]}</strong><span>${CATS[q[3]]}</span></div>
     <h3 class="prompt">${esc(q[1])}</h3><div data-timeup></div>`;
-  if (X.phase === "ask" && interactive) b += X.self ? `<button class="btn" data-a="qreveal">👁 كشف الإجابة</button>`
+  if (X.phase === "ask" && interactive) b += X.self ? `<button class="btn" data-a="qreveal">⟦eye⟧ كشف الإجابة</button>`
     : `<form id="qanswer" class="answer"><input name="text" placeholder="اكتب إجابتك" aria-label="إجابتك" autocomplete="off" maxlength="200" required><button class="btn">تحقّق</button><button type="button" class="linkbtn" data-a="qskip">تخطَّ السؤال</button></form>`;
   if (X.phase === "judge") {
     b += `${X.typed ? `<p>إجابتك: <b>${esc(X.typed)}</b></p>` : ""}${solTag(qi)}`;
-    if (interactive) b += X.frozen > 0 || X.typed ? `<div class="pair"><button class="btn green" data-a="qjudge" data-ok="1">✔ صحيحة</button><button class="btn" data-a="qjudge" data-ok="0">✗ خاطئة</button></div>` : `<button class="btn" data-a="qjudge" data-ok="0">انتهى الوقت · متابعة</button>`;
+    if (interactive) b += X.frozen > 0 || X.typed ? `<div class="pair"><button class="btn green" data-a="qjudge" data-ok="1">⟦check⟧ صحيحة</button><button class="btn" data-a="qjudge" data-ok="0">⟦x⟧ خاطئة</button></div>` : `<button class="btn" data-a="qjudge" data-ok="0">انتهى الوقت · متابعة</button>`;
   }
   if (X.phase === "shown") {
     b += `<b class="${last?.ok ? "ok" : ""}">${last?.ok ? "إجابة صحيحة · +" + ar(last.points) : "الإجابة الصحيحة"}</b>${solTag(qi)}`;
-    if (interactive) b += `<button class="btn" data-a="qnext">${X.index + 1 === X.total ? "النتيجة النهائية" : "السؤال التالي"} ←</button>`;
+    if (interactive) b += `<button class="btn" data-a="qnext">${X.index + 1 === X.total ? "النتيجة النهائية" : "السؤال التالي"} ⟦arrow⟧</button>`;
   }
   if (interactive) b += flagBtn(qi);
   return b;
 }
 function quizDone(X, interactive) {
   const ok = X.results.filter((r) => r.ok).length, daily = X.mode === "daily";
-  let b = `<div class="win">🏆 نتيجة التحدي</div><div class="won"><h2>${ar(X.score)} نقطة</h2></div><p>أجبت عن ${ar(ok)} من ${ar(X.total)} إجابة صحيحة</p>`;
-  if (interactive) b += daily ? `<button class="btn" data-a="share">↗ شارك نتيجتك</button>${dailyBox(true)}` : `<button class="btn" data-a="speedAgain">جولة أخرى</button>`;
-  return b + X.results.map((r) => `<details><summary>${r.ok ? "✓" : "×"} ${esc(Q[r.qi][1])}</summary><p>${r.text ? "إجابتك " + esc(r.text) + " · " : ""}${ar(r.points)} نقطة · ${ar(r.elapsed)} ث</p>${solTag(r.qi)}</details>`).join("");
+  let b = `<div class="win">⟦trophy⟧ نتيجة التحدي</div><div class="won"><h2>${ar(X.score)} نقطة</h2></div><p>أجبت عن ${ar(ok)} من ${ar(X.total)} إجابة صحيحة</p>`;
+  if (interactive) b += daily ? `<button class="btn" data-a="share">⟦share⟧ شارك نتيجتك</button>${dailyBox(true)}` : `<button class="btn" data-a="speedAgain">جولة أخرى</button>`;
+  return b + X.results.map((r) => `<details><summary>${r.ok ? "⟦check⟧" : "⟦x⟧"} ${esc(Q[r.qi][1])}</summary><p>${r.text ? "إجابتك " + esc(r.text) + " · " : ""}${ar(r.points)} نقطة · ${ar(r.elapsed)} ث</p>${solTag(r.qi)}</details>`).join("");
 }
 function pageSpeedHost() {
   const tvOk = Date.now() - tvSeen < 20000;
-  return `<div class="game">${NAV(TITLES.speed, TOOLS(`<button data-a="link" title="اعرضها على شاشة ثانية">⧉</button>`))}<section class="wrap suite"><div class="panel session">${tvOk ? `<div class="row">${stat(true, "شاشة العرض متصلة", "")}</div>` : ""}${quizBody(S, true)}</div></section>${ui.link ? linkModal() : ""}</div>`;
+  return `<div class="game">${NAV(TITLES.speed, TOOLS(`<button data-a="link" title="اعرضها على شاشة ثانية">⟦qr⟧</button>`))}<section class="wrap suite"><div class="panel session">${tvOk ? `<div class="row">${stat(true, "شاشة العرض متصلة", "")}</div>` : ""}${quizBody(S, true)}</div></section>${ui.link ? linkModal() : ""}</div>`;
 }
 function pageSpeedTV() {
   if (!V || V.mode !== "speed") return `<div class="game">${NAV(TITLES.speed, TOOLS())}<section class="wrap suite"><div class="panel session tv"><h2>بانتظار اللاعب</h2><span class="bigcode">${room}</span></div></section></div>`;
@@ -807,13 +855,13 @@ function pageSpeedTV() {
 function dailyBox(done) {
   const s = dailySummary(), L = Object.values(leaders).sort((a, b) => b.score - a.score).slice(0, 20);
   return `<div class="history"><b>${s.today} · توقيت الرياض</b><p>أيام متتالية ${ar(s.streak)} · عدد المشاركات ${ar(s.hist.length)}</p>
-    ${done ? `<button class="linkbtn" data-a="publish">🏆 أضف نتيجتك للترتيب</button>` : ""}
+    ${done ? `<button class="linkbtn" data-a="publish">⟦trophy⟧ أضف نتيجتك للترتيب</button>` : ""}
     ${s.hist.length ? `<details><summary>سجل التحديات</summary>${s.hist.slice().reverse().map(([d, v]) => `<p>${d} — ${ar(v.score)} نقطة</p>`).join("")}</details>` : ""}
     ${L.length ? `<details open><summary>متصدّرو اليوم</summary>${L.map((x, i) => `<p>${ar(i + 1)}. ${esc(x.name)} · ${ar(x.score)}</p>`).join("")}</details>` : ""}</div>`;
 }
 function pageDaily() {
   if (!D || D.date !== riyadhDate()) D = dailyState();
-  if (D.phase === "intro") return `<div class="page">${NAV(TITLES.daily, TOOLS())}<div class="card"><span class="art">📅</span><h2>${TITLES.daily}</h2><p class="sub">${DESCS.daily}</p>${dailyBox(false)}<p style="text-align:center">لك ٤٥ ثانية لكل سؤال ومحاولة واحدة في هذا المتصفح</p><button class="btn wide" data-a="dstart">افتح تحدي اليوم ←</button></div></div>`;
+  if (D.phase === "intro") return `<div class="page">${NAV(TITLES.daily, TOOLS())}<div class="card"><span class="art">⟦cal⟧</span><h2>${TITLES.daily}</h2><p class="sub">${DESCS.daily}</p>${dailyBox(false)}<p style="text-align:center">لك ٤٥ ثانية لكل سؤال ومحاولة واحدة في هذا المتصفح</p><button class="btn wide" data-a="dstart">افتح تحدي اليوم ⟦arrow⟧</button></div></div>`;
   return `<div class="game">${NAV(TITLES.daily, TOOLS())}<section class="wrap suite"><div class="panel session">${quizBody(D, true)}</div></section></div>`;
 }
 let dmq = null;
@@ -849,9 +897,9 @@ function pageBank() {
     <p class="note">يمكنك استخدام أسئلة أبجد ومشاركتها مجانًا للأغراض غير التجارية دون الحاجة إلى إذن مسبق.</p>
     <p class="note">إذا رغبت في استخدام الأسئلة كلها أو بعضها لأغراض تجارية، مثل إدراجها في لعبة مدفوعة أو تطبيق يحقق دخلًا من الإعلانات، فيلزم الحصول على موافقة كتابية مسبقة. لطلب الإذن، أرسل نبذة عن مشروعك وطريقة استخدام الأسئلة إلى <a class="ink1" href="mailto:${MAIL}?subject=${encodeURIComponent("طلب إذن لاستخدام أسئلة أبجد تجاريًا")}">${MAIL}</a></p>
     <h2 class="h2s">تحميل الأسئلة</h2>
-    <div class="dl"><a class="btn line sm" href="Abjad-Questions.json" download>للبرمجة وأدوات الذكاء الاصطناعي JSON ↓</a><a class="btn line sm" href="Abjad-Questions.csv" download>للتعديل في إكسل وجداول البيانات CSV ↓</a></div>
+    <div class="dl"><a class="btn line sm" href="Abjad-Questions.json" download>للبرمجة وأدوات الذكاء الاصطناعي JSON ⟦dl⟧</a><a class="btn line sm" href="Abjad-Questions.csv" download>للتعديل في إكسل وجداول البيانات CSV ⟦dl⟧</a></div>
     <p class="note">تحتوي كل صيغة على الأسئلة نفسها. أُعدّت الأسئلة قبل نحو عشرين عامًا وصُنّفت آليًا، فراجع المعلومات التي قد تتغيّر بمرور الوقت.</p>
-    ${reps.length ? `<h2 class="h2s">بلاغاتك (${ar(reps.length)})</h2><div class="qlist">${reps.map((r) => `<div class="qi"><span class="lt">${esc(r.letter)}</span><div class="q">${esc(r.q)}</div><div class="meta">${esc(r.reason)}${r.correction ? " · التصحيح: " + esc(r.correction) : ""}${r.text ? " · " + esc(r.text) : ""}</div></div>`).join("")}</div><a class="btn line sm" style="margin-top:10px" href="mailto:${MAIL}?subject=${encodeURIComponent("بلاغات عن أسئلة أبجد")}&body=${mailBody}">✉ أرسلها بالإيميل</a>` : ""}
+    ${reps.length ? `<h2 class="h2s">بلاغاتك (${ar(reps.length)})</h2><div class="qlist">${reps.map((r) => `<div class="qi"><span class="lt">${esc(r.letter)}</span><div class="q">${esc(r.q)}</div><div class="meta">${esc(r.reason)}${r.correction ? " · التصحيح: " + esc(r.correction) : ""}${r.text ? " · " + esc(r.text) : ""}</div></div>`).join("")}</div><a class="btn line sm" style="margin-top:10px" href="mailto:${MAIL}?subject=${encodeURIComponent("بلاغات عن أسئلة أبجد")}&body=${mailBody}">⟦mail⟧ أرسلها بالإيميل</a>` : ""}
   </div>${FOOT}</div>`;
 }
 
@@ -879,7 +927,7 @@ function route() {
       if (urlMode === "room") return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><p>جارٍ فتح المجلس…</p><a class="btn line sm" href="${base}#room">إعداد مجلس جديد</a></div></div>`;
       if (urlMode === "speed") return `<div class="page">${NAV(TITLES.speed, TOOLS())}<div class="card"><p>جارٍ فتح الجولة…</p><a class="btn line sm" href="${base}#speed">جولة جديدة</a></div></div>`;
       applyColors(prefs("grid").colors);
-      return `<div class="page">${NAV("مدير اللعبة", TOOLS(`<button data-a="link">⧉</button>`))}<div class="card"><h2>إعداد التحدي</h2><p class="sub">رمز <b dir="ltr">${room}</b> · ${online ? "متصل" : "جاري الاتصال…"} — إذا فيه لعبة شغالة بالرمز هذا بتفتح لحالها</p>${gridForm(prefs("grid"), true)}</div>${ui.link ? linkModal() : ""}</div>`;
+      return `<div class="page">${NAV("مدير اللعبة", TOOLS(`<button data-a="link">⟦qr⟧</button>`))}<div class="card"><h2>إعداد التحدي</h2><p class="sub">رمز <b dir="ltr">${room}</b> · ${online ? "متصل" : "جاري الاتصال…"} — إذا فيه لعبة شغالة بالرمز هذا بتفتح لحالها</p>${gridForm(prefs("grid"), true)}</div>${ui.link ? linkModal() : ""}</div>`;
     }
     return S.mode === "room" ? pageRoomHost() : S.mode === "speed" ? pageSpeedHost() : pageGridHost();
   }
@@ -901,7 +949,7 @@ function render() {
   if (!html) return;
   const y = scrollY, ae = document.activeElement, focus = ae?.name || ae?.id, val = ae?.value;
   document.body.classList.toggle("tv", role === "tv");
-  $app.innerHTML = html + reportModal() + howModal();
+  $app.innerHTML = icons(html + reportModal() + howModal());
   if (role !== "local" || ["#board", "#daily"].includes(location.hash)) scrollTo(0, y);
   if (focus && ae?.tagName === "INPUT" && ae.type !== "radio" && ae.type !== "checkbox") { const el = document.querySelector(`input[name="${CSS.escape(focus)}"],input#${CSS.escape(focus)}`); if (el) { el.focus(); if (val && !el.value) el.value = val; } }
   tick();
@@ -915,7 +963,7 @@ function tick() {
   else if (ctx.phase === "ask") x = ctx;
   if (!x || !x.dur) return;
   const left = remain(x), n = Math.ceil(left);
-  document.querySelectorAll("[data-timer]").forEach((e) => { e.textContent = left > 0 ? `⏱ ${ar(n)}` : "⏱ انتهى الوقت"; e.classList.toggle("urgent", left <= 5); });
+  document.querySelectorAll("[data-timer]").forEach((e) => { e.innerHTML = icons(left > 0 ? `⟦timer⟧ ${ar(n)}` : "⟦timer⟧ انتهى الوقت"); e.classList.toggle("urgent", left <= 5); });
   document.querySelectorAll("[data-bar]").forEach((e) => (e.style.width = `${Math.min(100, (left / x.dur) * 100)}%`));
   const key = `${x.t0}:${ctx.index ?? ""}:${ctx.cur?.ring?.team ?? ""}`;
   if (left <= 0) {

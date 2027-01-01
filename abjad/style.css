@@ -1,8 +1,8 @@
 /* أبجد — نفس الهوية: الأزرق الملكي + الليموني + خط المراعي. ألوان الفرق متغيّرة (--c1 --c2) */
 @font-face{font-family:Book;src:url(fonts/almarai-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:Book;src:url(fonts/almarai-800.woff2) format("woff2");font-weight:700 1000;font-display:swap}
-:root{--blue:#1F3FC4;--lime:#B6D43A;--ink:#10215e;--paper:#faf9f6;--line:#dfe4f6;--muted:#505977;--red:#ac1835;
-  --c1:#1F3FC4;--c2:#B6D43A;--t1:#fff;--t2:#10215e;--k1:#1F3FC4;--k2:#536b00;color-scheme:only light}
+:root{--d1:#142c8f;--d2:#7f9a1f;--blue:#1F3FC4;--lime:#B6D43A;--ink:#10215e;--paper:#faf9f6;--line:#dfe4f6;--muted:#505977;--red:#ac1835;
+  --c1:#1F3FC4;--c2:#B6D43A;--t1:#fff;--t2:#10215e;--k1:#1F3FC4;--k2:#B6D43A;color-scheme:only light}
 *,*:before,*:after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-behavior:smooth}
 body{margin:0;font-family:Book,Arial,sans-serif;color:var(--ink);background:white;line-height:1.6}
@@ -323,6 +323,59 @@ summary{cursor:pointer;font-weight:700}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #net{position:fixed;top:0;left:0;right:0;background:var(--red);color:white;text-align:center;font-size:14px;padding:4px;z-index:50;display:none}
 #net.on{display:block}
+
+
+/* ── تحسينات الشكل: أيقونات خطية وحواف حادة ───────────────────────────── */
+svg.ic{width:1.2em;height:1.2em;flex-shrink:0;stroke-width:2.1}
+.tools button svg.ic{width:22px;height:22px}
+.tools button{border-radius:0}
+.tools button:hover{background:#ffffff14}
+.btn svg.ic{width:1.15em;height:1.15em}
+.linkbtn svg.ic,.flag svg.ic{width:1.05em;height:1.05em}
+.facts span{display:inline-flex;align-items:center;gap:7px;font-weight:400}
+.facts svg.ic{color:var(--lime)}
+.choice .icbox{width:62px;height:70px;display:grid;place-items:center;background:#eef1ff;color:var(--blue);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.choice .icbox svg.ic{width:30px;height:30px}
+.choice:hover .icbox{background:var(--blue);color:white}
+.choice .go svg.ic{width:22px;height:22px}
+.art{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:64px;height:72px}
+/* بطاقات الفرق: حواف حادة وشريط بلون الفريق */
+.team{border-radius:0;border:1.5px solid var(--line);border-top:7px solid var(--c1);box-shadow:0 8px 24px #0b1f7a12}
+.team2{border-top-color:var(--c2)}
+.team span svg.ic{width:1.1em;height:1.1em}
+.team .mini{display:inline-flex;gap:5px;align-items:center}
+.team .mini svg.ic{width:1em;height:1em}
+.team1.current{box-shadow:0 10px 28px color-mix(in srgb,var(--c1) 45%,transparent)}
+.team2.current{box-shadow:0 10px 28px color-mix(in srgb,var(--c2) 45%,transparent)}
+/* الباركودات: حواف حادة */
+.qr{border-radius:0!important}
+.qrcard{border-radius:0;border:1.5px solid var(--line);padding:0 0 8px;gap:6px;overflow:hidden;box-shadow:0 8px 24px #0b1f7a12}
+.qrcard b{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 6px;background:var(--ink);color:white!important;font-size:15px}
+.qrcard.t1 b{background:var(--c1);color:var(--t1)!important}
+.qrcard.t2 b{background:var(--c2);color:var(--t2)!important}
+.qrcard.t1{border-color:var(--c1)}.qrcard.t2{border-color:var(--c2)}.qrcard.host{border-color:var(--ink)}
+.qrcard .qr{margin:2px 8px 0}
+.qrcard small,.qrcard .linkbtn{padding:0 8px}
+.linkgrid .qrcard{padding-bottom:10px}
+.tvjoin .qr,.session>.qr{border:1.5px solid var(--line);padding:8px;box-sizing:content-box}
+.bigcode{border-radius:0}
+/* نافذة السؤال والعناصر */
+.qbox{border-radius:6px}
+.qhead .lt{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);padding:10px 18px 12px}
+.letterhead strong{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);padding:8px 18px 10px}
+.sol{border-radius:0;border-inline-start:5px solid var(--lime)}
+.alertbar{border-radius:0}
+.judgebox{border-radius:0}
+.ringc .disc svg{stroke-width:1.8}
+.time{display:inline-flex;align-items:center;gap:6px}
+.panel{border-radius:6px}
+.card{border-radius:6px}
+.session{border-radius:6px}
+details{border-radius:0}
+.history{border-radius:0}
+.stepper b{min-width:50px}
+.hx text{paint-order:stroke;stroke:transparent}
+.team,.ctl .team{border-radius:0!important}
 
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
