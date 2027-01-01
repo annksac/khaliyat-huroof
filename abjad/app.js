@@ -5,7 +5,7 @@
 import { Q, CATS, TYPES } from "./questions.js?v=2";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
-const APP_V = 37; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+const APP_V = 38; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
 fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
   if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
     sessionStorage.setItem("abjad:upd", String(j.v));
@@ -168,10 +168,11 @@ const QA = typeof Audio !== "undefined" ? new Audio() : null;
 if (QA) { QA.preload = "auto"; QA.setAttribute("playsinline", ""); }
 const SILENT = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMQAAAAAAAAAAAAAA//NwwAAAAAAAAAAAAEluZm8AAAAPAAAACAAAA/oAR0dHR0dHR0dHR0dHYmJiYmJiYmJiYmJifHx8fHx8fHx8fHx8fJaWlpaWlpaWlpaWlrGxsbGxsbGxsbGxsbHLy8vLy8vLy8vLy8vl5eXl5eXl5eXl5eXl////////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQC1AAAAAAAAAP6yysejgAAAAAAAAAAAAAAAAD/80DEAAAAA0gAAAAATEFNRTMuMTAwVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsRbAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVUxBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQMSkAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NCxKMAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NAxKQAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80LEowAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/80DEpAAAA0gAAAAAVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVf/zQsSjAAADSAAAAABVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVQ==";
 const useRec = () => !ls.get("abjad:voice") || ls.get("abjad:voice") === "rec";
-let endT = 0;
+let endT = 0, playSeq = 0;
 function playQ(qi, force, onEnd) { // نشغّل ملف السؤال، ولو ما اشتغل نرجع لصوت الجهاز. onEnd: لما تخلص القراءة
   clearTimeout(endT);
-  let done = false; const fin = () => { if (done) return; done = true; clearTimeout(endT); if (QA) { QA.onended = QA.onerror = QA.onplaying = null; } onEnd?.(); };
+  const my = ++playSeq;
+  let done = false; const fin = () => { if (done || my !== playSeq) return; done = true; clearTimeout(endT); if (QA) { QA.onended = QA.onerror = QA.onplaying = null; } onEnd?.(); };
   const safe = (ms) => { clearTimeout(endT); if (onEnd) endT = setTimeout(fin, ms); }; // احتياط لو الصوت ما اشتغل ولا بلّغ
   if (muted && !force) return fin();
   safe(Math.min(40000, Math.max(7000, String(Q[qi][1]).length * 120 + 3000)));
@@ -184,7 +185,7 @@ function playQ(qi, force, onEnd) { // نشغّل ملف السؤال، ولو م
     const p = QA.play(); if (p?.catch) p.catch(tts);
   } catch { tts(); }
 }
-const stopQ = () => { try { QA?.pause(); } catch { /* */ } TTS.stop(); };
+const stopQ = () => { playSeq++; clearTimeout(endT); try { QA?.pause(); } catch { /* */ } TTS.stop(); }; // يقطع القراءة (وما تنحسب إنها خلصت)
 const TTS = {
   ok: "speechSynthesis" in window, voice: null,
   list() { return this.ok ? speechSynthesis.getVoices().filter((v) => /^ar/i.test(v.lang)) : []; },
@@ -225,17 +226,28 @@ let spokeKey = "", sayKey = null, readEnd = "";
 const markRead = (k) => () => { if (readEnd !== k) { readEnd = k; render(); } };
 const curKey = (X, c) => `${X.id}:${c.cell}:${c.qi}:${c.t0}`;
 const showAfter = (X) => isTV && X?.show?.tv && X.voice?.after && readsHere(X); // «يقرأ ثم يعرض»
-const textNow = (X, c) => !showAfter(X) || c.rev || readEnd === curKey(X, c);
+// أحد ضغط الجرس والقارئ ما خلّص: ينقطع الصوت ويختفي السؤال لين يخلص دور الفريق، بعدها يظهر ويتقرأ من أوله
+let cut = null, cutDone = "";
+const ringKey = (c) => (c?.ring && !c.ring.pass ? `${c.ring.team}:${c.ring.t0}` : "");
+const isCut = (X, c) => !!(cut && c && !c.rev && cut.k === curKey(X, c));
+const textNow = (X, c) => !isCut(X, c) && (!showAfter(X) || c.rev || readEnd === curKey(X, c) || cutDone === curKey(X, c));
+const cutMsg = (X, c) => `<div class="qtext muted cutq">⟦bell⟧ وقف القارئ — السؤال يرجع بعد دور فريق ${esc(X.names[cut?.team ?? c.ring?.team ?? 0])}</div>`;
 function speakCheck(X) {
   const c = X?.mode === "grid" ? X.cur : null;
+  if (c && readsHere(X)) {
+    const k = curKey(X, c), rk = ringKey(c);
+    if (cut && cut.k !== k) cut = null;
+    if (!cut && rk && spokeKey === k && readEnd !== k && cutDone !== k) { cut = { k, rk, team: c.ring.team }; stopQ(); } // انضغط الجرس وسط القراءة
+    else if (cut && cut.rk !== rk) { cut = null; cutDone = k; if (!c.rev) playQ(c.qi, false, markRead(k)); } // خلص دورهم → يظهر ويتقرأ من جديد
+  } else cut = null;
   if (sayKey === null) sayKey = X?.sayReq || ""; // ما نقرأ طلبات قديمة أول ما تفتح الصفحة
-  if (X?.sayReq && X.sayReq !== sayKey) { sayKey = X.sayReq; if (c && readsHere(X)) { spokeKey = curKey(X, c); playQ(c.qi, false, markRead(spokeKey)); return; } } // المدير طلب إعادة القراءة
+  if (X?.sayReq && X.sayReq !== sayKey) { sayKey = X.sayReq; if (c && readsHere(X) && !isCut(X, c)) { spokeKey = curKey(X, c); playQ(c.qi, false, markRead(spokeKey)); return; } } // المدير طلب إعادة القراءة
   if (!c) { if (spokeKey) { spokeKey = ""; stopQ(); } return; }
   const k = `${X.id}:${c.cell}:${c.qi}:${c.t0}`;
   if (k === spokeKey) return;
-  spokeKey = k; if (readsHere(X)) setTimeout(() => playQ(c.qi, false, markRead(k)), 250); else stopQ();
+  spokeKey = k; if (readsHere(X)) setTimeout(() => { if (spokeKey === k && !(cut && cut.k === k)) playQ(c.qi, false, markRead(k)); }, 250); else stopQ();
 }
-const speakBtn = (X) => (readsHere(X) && TTS.ok ? `<button class="linkbtn" data-a="speakQ">⟦speak⟧ أعد قراءة السؤال</button>` : "");
+const speakBtn = (X) => (readsHere(X) && TTS.ok && !isCut(X, X.cur) ? `<button class="linkbtn" data-a="speakQ">⟦speak⟧ أعد قراءة السؤال</button>` : "");
 
 // ── اختيار الأسئلة ──────────────────────────────────────────────────────
 // كل جهاز يمشي على الأسئلة بترتيب عشوائي خاص فيه (مو نفس الترتيب عند كل الناس):
@@ -1012,7 +1024,7 @@ function answerArea(B, who) {
   return who === "host" ? solTag(c.qi).replace("الجواب", "الجواب — يظهر لك بس") : "";
 }
 function gridQuestionBox(B, who) { // who: local | host
-  const c = B.cur, qtext = who === "host" && !B.show.ctl ? `<p class="note">نص السؤال مخفي على جوالك حسب الإعدادات</p>` : who === "local" && B.show.one === false ? `<div class="qtext muted">⟦speak⟧ استمعوا للسؤال</div>${speakBtn(B)}` : `<div class="qtext">${esc(Q[c.qi][1])}</div>${who === "local" ? speakBtn(B) : ""}`;
+  const c = B.cur, qtext = who === "host" && !B.show.ctl ? `<p class="note">نص السؤال مخفي على جوالك حسب الإعدادات</p>` : who === "local" && isCut(B, c) ? cutMsg(B, c) : who === "local" && B.show.one === false ? `<div class="qtext muted">⟦speak⟧ استمعوا للسؤال</div>${speakBtn(B)}` : `<div class="qtext">${esc(Q[c.qi][1])}</div>${who === "local" ? speakBtn(B) : ""}`;
   let mid = "";
   if (c.rev) mid = `${solTag(c.qi)}<p>من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div>`;
   else if (B.bells && c.ring) mid = `${answerArea(B, who)}${ringCircle(B)}${ringControls(B)}`;
@@ -1141,7 +1153,7 @@ function pageGridTV() {
   if (c) {
     modal = `<div class="modal tvq" data-k="${curKey(B, c)}"><div class="qbox">
       ${zoomQ()}${ansRow(B)}${qhead(B, c)}${c.ring || c.rev ? "" : barTag(c)}
-      ${B.show.tv && textNow(B, c) ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : B.show.tv ? `<div class="qtext muted">⟦speak⟧ استمعوا للسؤال — يظهر مكتوب بعد القراءة</div>` : readsHere(B) ? `<div class="qtext muted">⟦speak⟧ استمعوا للسؤال — حرف «${esc(B.letters[c.cell])}»</div>` : `<div class="qtext muted">سؤال حرف «${esc(B.letters[c.cell])}» — يقرأه مدير اللعبة</div>`}${speakBtn(B)}
+      ${isCut(B, c) ? cutMsg(B, c) : B.show.tv && textNow(B, c) ? `<div class="qtext">${esc(Q[c.qi][1])}</div>` : B.show.tv ? `<div class="qtext muted">⟦speak⟧ استمعوا للسؤال — يظهر مكتوب بعد القراءة</div>` : readsHere(B) ? `<div class="qtext muted">⟦speak⟧ استمعوا للسؤال — حرف «${esc(B.letters[c.cell])}»</div>` : `<div class="qtext muted">سؤال حرف «${esc(B.letters[c.cell])}» — يقرأه مدير اللعبة</div>`}${speakBtn(B)}
       <div data-timeup></div>${c.check ? `<div class="checkres ${c.check.ok ? "good" : "bad"}">${c.check.ok ? "⟦check⟧ صح" : "⟦x⟧ خطأ"} <span>«${esc(c.check.text)}»</span></div>` : ""}${c.rev ? solTag(c.qi) : ""}${ringCircle(B, true)}
     </div></div>`;
   }
@@ -1469,9 +1481,9 @@ function render() {
   applyColors(X?.mode === "grid" ? X.colors : role === "local" ? prefs("grid").colors : DEFC);
   const qsz = (X?.qsize || 1) * (ls.get("abjad:qzoom") || 1); // حجم خط السؤال: من إعدادات المدير × تكبير هذا الجهاز
   document.documentElement.style.setProperty("--qs", String(Math.max(0.5, Math.min(1.8, qsz))));
+  if (isTV || (role === "local" && location.hash === "#board")) speakCheck(X);
   const html = route();
   if (!html) return;
-  if (isTV || (role === "local" && location.hash === "#board")) speakCheck(X);
   const y = scrollY, ae = document.activeElement, focus = ae?.name || ae?.id, val = ae?.value;
   document.body.classList.toggle("tv", isTV);
   const gate = (isTV || (role === "local" && location.hash === "#board")) && !audioOn() && !muted ? `<button class="sndgate" data-a="sndOn">⟦vol⟧ اضغط هنا لتشغيل الصوت</button>` : "";

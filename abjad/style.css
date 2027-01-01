@@ -704,3 +704,4 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .ansov.withimg.host .ansimg{height:min(46vh,calc(100dvh - 330px))}
 .ansov.withimg:not(.host) .sol{font-size:clamp(28px,3.4vw,60px);padding:10px 16px}
 .ansov.withimg .ares{font-size:clamp(18px,1.8vw,30px)}
+.cutq{color:#8a5a00!important;background:#fff7e0}
