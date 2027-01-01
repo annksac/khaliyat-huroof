@@ -437,6 +437,9 @@ button,a{touch-action:manipulation}
 .field .team{width:clamp(160px,14vw,260px)}
 @media(max-width:950px){.tvg,.tvg.noqr{grid-template-columns:1fr 1fr}.tvg .qrs,.tvg .teams{width:auto}.tvg .frame svg,.tvg.noqr .frame svg{width:min(94vw,calc((100dvh - 200px) * var(--ar)))}}
 @media(max-width:760px){.field{grid-template-columns:1fr 1fr}.field .team{width:auto}.frame svg{width:100%}}
+.hx.start .rim{fill:var(--c2)}
+.hx.start .in{fill:#f4f9dc}
+.hx.start{animation:pulse .9s infinite alternate}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}

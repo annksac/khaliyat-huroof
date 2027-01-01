@@ -184,8 +184,10 @@ let D = null; // تحدي اليوم
 let ui = { menu: null, panel: null, link: false, report: null, how: false, hideQR: ls.get("abjad:hideqr") === 1, bank: { L: "", cat: -1, type: -1, q: "", hide: false, limit: 50 }, rang: null };
 const defShow = () => ({ ctl: true, tv: true, bell: false });
 
+// الإعدادات الافتراضية لتحدي الحروف (تنفتح فيها اللعبة على طول لما يدخل المدير وما فيه لعبة)
+const GRID_DEFAULTS = () => ({ size: 5, timer: 10, cats: [0, 1, 2, 3, 4], first: 0, names: ["الصقور", "النمور"], colors: [...DEFC], bells: true, hostPlays: true, show: { ctl: true, tv: false, bell: false } });
 function prefs(mode = "grid") {
-  const d = { grid: { size: 5, timer: 15, cats: [0, 1, 2, 3, 4], first: 0, names: ["الصقور", "النمور"], colors: DEFC, bells: true, show: defShow() }, room: { teams: false, seconds: 20, total: 10, cats: [0, 1, 2, 3, 4], show: defShow() }, speed: { level: 1, self: false, seconds: 30, total: 10 } }[mode];
+  const d = { grid: GRID_DEFAULTS(), room: { teams: false, seconds: 20, total: 10, cats: [0, 1, 2, 3, 4], show: defShow() }, speed: { level: 1, self: false, seconds: 30, total: 10 } }[mode];
   return { ...d, ...(ls.get(`abjad:prefs:${mode}`) || {}) };
 }
 // الحروف المتكررة (في اللوحة الكبيرة) ما تكون جنب بعض — نحاول نبعدها خليتين، وإذا ما ضبط خلية وحدة
@@ -210,7 +212,7 @@ function placeApart(pool, n, gap) {
 function create(mode, p) {
   ls.set(`abjad:prefs:${mode}`, p);
   const b0 = { v: 2, mode, id: rid(), rev: 0, host: null };
-  if (mode === "grid") return { ...b0, size: p.size, names: p.names, colors: p.colors || DEFC, timer: p.timer, cats: p.cats, bells: p.bells, hostPlays: !!p.hostPlays, show: p.show || defShow(), letters: makeLetters(p.size), owner: Array(p.size * p.size).fill(0), turn: p.first, cur: null, win: null, score: [0, 0], rounds: [0, 0], round: 1, hist: [] };
+  if (mode === "grid") return { ...b0, size: p.size, names: p.names, colors: p.colors || DEFC, timer: p.timer, cats: p.cats, bells: p.bells, hostPlays: !!p.hostPlays, show: p.show || defShow(), letters: makeLetters(p.size), owner: Array(p.size * p.size).fill(0), started: false, turn: p.first || 0, cur: null, win: null, score: [0, 0], rounds: [0, 0], round: 1, hist: [] };
   if (mode === "room") return { ...b0, teams: p.teams, seconds: p.seconds, total: p.total, cats: p.cats, show: p.show || defShow(), hostPlays: !!p.hostPlays, players: [], phase: "lobby", index: -1, qs: [], t0: 0, dur: p.seconds, frozen: null, buzz: null, blocked: [], jr: false, last: null };
   return { ...b0, level: p.level, self: p.self, seconds: p.seconds, dur: p.seconds, total: p.total, qs: pickMany(p.total, [0, 1, 2, 3, 4]), index: 0, phase: "ask", t0: Date.now(), frozen: null, score: 0, streak: 0, results: [], typed: "" };
 }
@@ -245,9 +247,10 @@ function checkWin(X) {
   for (const t of [0, 1]) { const p = findPath(X, t); if (p) { X.win = { team: t, path: p }; X.rounds[t]++; X.turn = 1 - t; return; } }
 }
 function snap(X) { X.hist.push({ owner: [...X.owner], turn: X.turn, win: X.win, score: [...X.score], rounds: [...X.rounds] }); if (X.hist.length > 60) X.hist.shift(); }
+const midCell = (N) => Math.floor(N / 2) * N + Math.floor(N / 2); // الحرف اللي في وسط اللوحة
 function poolFor(X, cell) { const p = BY[X.letters[cell]].filter((k) => X.cats.includes(Q[k][3])); return p.length ? p : BY[X.letters[cell]]; }
 const G = {
-  open(X, i) { if (X.win || X.owner[i] || X.cur) return; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.bells ? 0 : X.timer, frozen: null, by: X.turn, ring: null, tried: [], all: false }; }, // مع الجرس ما فيه وقت لين أحد يضغط
+  open(X, i) { if (X.win || X.owner[i] || X.cur) return; X.started = true; X.cur = { cell: i, qi: pickFrom(poolFor(X, i)), rev: false, t0: Date.now(), dur: X.bells ? 0 : X.timer, frozen: null, by: X.turn, ring: null, tried: [], all: false }; }, // مع الجرس ما فيه وقت لين أحد يضغط
   other(X) { const c = X.cur; if (!c) return; c.qi = pickFrom(poolFor(X, c.cell), c.qi); Object.assign(c, { rev: false, t0: Date.now(), frozen: null, ring: null, tried: [], check: null, all: false, dur: X.bells ? 0 : X.timer }); },
   reveal(X) { const c = X.cur; if (!c) return; c.rev = !c.rev; if (c.rev && c.frozen == null) c.frozen = remain(c); },
   retime(X) { const c = X.cur; if (!c) return; if (c.ring) { if (c.ring.dur) c.ring.t0 = Date.now(); } else { c.t0 = Date.now(); c.frozen = null; } },
@@ -282,7 +285,7 @@ const G = {
   turn(X, t) { if (!X.cur) X.turn = t; },
   score(X, t, d) { X.score[t] = Math.max(0, X.score[t] + d); },
   rounds(X, t, d) { X.rounds[t] = Math.max(0, X.rounds[t] + d); },
-  round(X) { X.letters = makeLetters(X.size); X.owner = X.owner.map(() => 0); X.cur = null; X.win = null; X.hist = []; X.round++; },
+  round(X) { X.letters = makeLetters(X.size); X.owner = X.owner.map(() => 0); X.cur = null; X.win = null; X.hist = []; X.round++; X.started = false; },
   names(X, a, b) { X.names = [a || X.names[0], b || X.names[1]]; const p = prefs("grid"); p.names = X.names; ls.set("abjad:prefs:grid", p); },
   settings(X, o) { Object.assign(X, o); const p = prefs("grid"); Object.assign(p, o); ls.set("abjad:prefs:grid", p); },
 };
@@ -384,7 +387,7 @@ function netConnect(onConnect, onMessage) {
 function connect() {
   if (!room) return;
   mq = netConnect((c) => {
-    if (!connectedAt) { connectedAt = Date.now(); if (role === "host" && !S) setTimeout(render, 4200); }
+    if (!connectedAt) { connectedAt = Date.now(); if (role === "host" && !S) setTimeout(render, 2600); }
     c.subscribe(`${T}/s`, { qos: 1 });
     if (role === "tv" && V && !V.host) setTimeout(() => { if (V && !V.host) pub("s", V, true); }, 600); // الشاشة تعيد نشر اللعبة لين يستلمها جوال المدير
     if (role === "host") { c.subscribe(`${T}/a`, { qos: 1 }); publish(); }
@@ -489,7 +492,7 @@ function boardSVG(B, tap) {
   s += `<polygon class="band2" points="0,0 ${b},${b} ${b},${VH - b} 0,${VH}"/><polygon class="band2" points="${VW},0 ${VW - b},${b} ${VW - b},${VH - b} ${VW},${VH}"/>`;
   for (let i = 0; i < N * N; i++) {
     const row = Math.floor(i / N), col = i % N, cx = off + w / 2 + col * w + (row % 2 ? w / 2 : 0), cy = off + r + row * 1.5 * r;
-    const cls = `hx o${B.owner[i]}${route.has(i) ? " route" : ""}${i === cur ? " cur" : ""}${tap ? " tap" : ""}`;
+    const cls = `hx o${B.owner[i]}${route.has(i) ? " route" : ""}${i === cur ? " cur" : ""}${tap ? " tap" : ""}${B.started === false && !B.cur && i === midCell(N) ? " start" : ""}`;
     s += `<g class="${cls}" data-cell="${i}"><polygon class="rim" points="${hexPts(cx, cy, r * 0.985)}"/><polygon class="in" points="${hexPts(cx, cy, r * 0.93)}"/><text x="${cx.toFixed(1)}" y="${(cy + 15).toFixed(1)}">${B.letters[i]}</text></g>`;
   }
   return `${s}</svg>`;
@@ -499,11 +502,13 @@ const frame = (B, tap) => `<div class="frame" style="--ar:${ratio(B.size)}">${bo
 function teamCard(B, t, tap) {
   const attrs = tap ? ` data-a="turn" data-t="${t}"` : "", tag = tap ? "button" : "div";
   const cells = B.owner.filter((o) => o === t + 1).length;
-  return `<${tag} class="team team${t + 1}${B.turn === t && !B.win ? " current" : ""}"${attrs}><strong>${esc(B.names[t])}</strong><b>${ar(B.score[t])}</b><span>${t === 0 ? "⟦updown⟧ من أعلى لأسفل" : "⟦leftright⟧ من اليمين لليسار"}</span><em class="mini">⟦hex⟧ ${ar(cells)} · ⟦trophy⟧ ${ar(B.rounds[t])}</em></${tag}>`;
+  return `<${tag} class="team team${t + 1}${B.turn === t && !B.win && !B.bells ? " current" : ""}${B.cur?.ring?.team === t ? " current" : ""}"${attrs}><strong>${esc(B.names[t])}</strong><b>${ar(B.score[t])}</b><span>${t === 0 ? "⟦updown⟧ من أعلى لأسفل" : "⟦leftright⟧ من اليمين لليسار"}</span><em class="mini">⟦hex⟧ ${ar(cells)} · ⟦trophy⟧ ${ar(B.rounds[t])}</em></${tag}>`;
 }
 function headline(B) {
   if (B.win) return `<div class="win">⟦trophy⟧ فاز فريق <em class="ink${B.win.team + 1}">${esc(B.names[B.win.team])}</em>! ⟦trophy⟧</div><small>الجولة ${ar(B.round)}</small>`;
   const L = B.cur ? B.letters[B.cur.cell] : "";
+  if (B.started === false && !B.cur) return `<h2>البداية من حرف «<em class="ink1">${esc(B.letters[midCell(B.size)])}</em>» اللي في الوسط</h2><small>الجولة ${ar(B.round)} · أول فريق يضغط الجرس يجاوب</small>`;
+  if (B.bells) return `<h2>${L ? `سؤال حرف «<em class="ink1">${esc(L)}</em>»` : "اختاروا حرفًا من اللوحة"}</h2><small>الجولة ${ar(B.round)} · أول فريق يضغط الجرس يجاوب</small>`;
   return `<h2>دور <em class="ink${B.turn + 1}">${esc(B.names[B.turn])}</em></h2><small>${L ? "سؤال حرف «" + L + "»" : "اختر حرفًا من اللوحة"} · الجولة ${ar(B.round)}</small>`;
 }
 // دائرة الجرس: نص بنص قبل الضغط، وتتعبى بلون الفريق اللي ضغط أسرع
@@ -584,7 +589,7 @@ function gridForm(p, inGame) {
     ${colorFields(cols)}
     <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "أقل · ٢٥ خلية"], [7, "٧ × ٧", "أكثر · ٤٩ خلية"]], p.size)}</div>
     ${secField(p.timer)}
-    <div class="pair"><label>يبدأ اللعب<select name="first"><option value="0"${p.first === 0 ? " selected" : ""}>الفريق الأول</option><option value="1"${p.first === 1 ? " selected" : ""}>الفريق الثاني</option></select></label></div>
+
     <label class="check"><input type="checkbox" name="bells"${p.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
     <label class="check"><input type="checkbox" name="hostPlays"${p.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين</label>
     <small class="note" style="margin-top:-12px">ما يظهر للمدير الجواب أبد؛ يكتب جواب اللاعب والموقع يقول صح ولا خطأ (يتسامح مع الهمزات والأخطاء البسيطة).</small>
@@ -597,7 +602,7 @@ function gridForm(p, inGame) {
 function readGrid(f) {
   const cats = f.getAll("cat").map(Number);
   const col = (n) => (ui.custom?.[n] ? f.get(n + "_x") : f.get(n)) || f.get(n + "_x");
-  return { size: +f.get("size"), timer: Math.max(0, Math.min(60, Math.round(+f.get("timer") || 0))), cats: cats.length ? cats : [0, 1, 2, 3, 4], first: +f.get("first"), names: [String(f.get("a")).trim() || "الأول", String(f.get("b")).trim() || "الثاني"], colors: [col("c1") || DEFC[0], col("c2") || DEFC[1]], bells: f.has("bells"), hostPlays: f.has("hostPlays"), show: readShow(f) };
+  return { size: +f.get("size"), timer: Math.max(0, Math.min(60, Math.round(+f.get("timer") || 0))), cats: cats.length ? cats : [0, 1, 2, 3, 4], first: 0, names: [String(f.get("a")).trim() || "الأول", String(f.get("b")).trim() || "الثاني"], colors: [col("c1") || DEFC[0], col("c2") || DEFC[1]], bells: f.has("bells"), hostPlays: f.has("hostPlays"), show: readShow(f) };
 }
 function pageGridSetup() {
   applyColors(prefs("grid").colors);
@@ -994,7 +999,8 @@ function route() {
       if (urlMode === "room") return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><p>جارٍ فتح المجلس…</p><a class="btn line sm" href="${base}#room">إعداد مجلس جديد</a></div></div>`;
       if (urlMode === "speed") return `<div class="page">${NAV(TITLES.speed, TOOLS())}<div class="card"><p>جارٍ فتح الجولة…</p><a class="btn line sm" href="${base}#speed">جولة جديدة</a></div></div>`;
       applyColors(prefs("grid").colors);
-      const waiting = !ui.forceSetup && (!online || Date.now() - connectedAt < 4000);
+      const waiting = !online || Date.now() - connectedAt < 2500;
+      if (!waiting) { S = create("grid", GRID_DEFAULTS()); setTimeout(commit, 0); return ""; } // ما فيه لعبة → نفتح لعبة بالإعدادات الافتراضية على طول
       if (waiting) return `<div class="page">${NAV("مدير اللعبة", TOOLS())}<div class="card center-card"><span class="art">⟦crown⟧</span><h2>جاري فتح اللعبة…</h2><p class="sub">الرمز <b dir="ltr">${room}</b> — ثواني وتصير مدير اللعبة</p><div class="loader"><i></i><i></i><i></i></div></div></div>`;
       return `<div class="page">${NAV("مدير اللعبة", TOOLS(`<button data-a="link">⟦qr⟧</button>`))}<div class="card"><h2>إعداد التحدي</h2><p class="sub">ما لقينا لعبة شغالة بالرمز <b dir="ltr">${room}</b>، جهّز لعبة جديدة</p>${gridForm(prefs("grid"), true)}</div>${ui.link ? linkModal() : ""}</div>`;
     }
@@ -1073,6 +1079,7 @@ document.addEventListener("click", (e) => {
     const i = +cellEl.dataset.cell;
     if (S.cur) return;
     if (S.owner[i] || S.win) { ui.menu = i; render(); return; }
+    if (S.started === false && i !== midCell(S.size)) { toast(`البداية من حرف «${S.letters[midCell(S.size)]}» اللي في الوسط`); return; }
     G.open(S, i); commit(); return;
   }
   const el = e.target.closest("[data-a]");
