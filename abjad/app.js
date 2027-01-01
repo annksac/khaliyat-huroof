@@ -65,6 +65,7 @@ const IC = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
   crown: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/>',
+  cells: '<polygon points="7.57,3.00 11.55,5.30 11.55,9.90 7.57,12.20 3.58,9.90 3.58,5.30"/><polygon points="16.43,3.00 20.42,5.30 20.42,9.90 16.43,12.20 12.45,9.90 12.45,5.30"/><polygon points="12.00,10.70 15.98,13.00 15.98,17.60 12.00,19.90 8.02,17.60 8.02,13.00"/>',
   hex: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>',
   zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
   users: '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
@@ -474,7 +475,7 @@ function netUI() {
 
 // ── أجزاء الواجهة ────────────────────────────────────────────────────────
 const NAV = (title, tools = "") => `<header><nav class="wrap"><a class="logo" href="${base}">أبجد<span>✦</span></a>${title ? `<div class="navtitle">${title}</div>` : ""}<div class="tools">${tools}</div></nav></header>`;
-const FRAMEBTN = `<button data-a="frameSwap" title="تغيير شكل الإطار">⟦hex⟧</button>`;
+const FRAMEBTN = `<button data-a="frameSwap" title="تغيير شكل الإطار">⟦cells⟧</button>`;
 const TOOLS = (extra = "") => `${role === "tv" ? `<button data-a="qzoom" data-d="-0.1" title="تصغير خط السؤال">أ−</button><button data-a="qzoom" data-d="0.1" title="تكبير خط السؤال">أ+</button>` : ""}${extra}<button data-a="mute" title="${muted ? "تشغيل الصوت" : "كتم الصوت"}">${muted ? "⟦mute⟧" : "⟦vol⟧"}</button><button data-a="full" title="ملء الشاشة">⟦max⟧</button><button data-a="home" title="الرئيسية">⟦home⟧</button>`;
 const FEED = `mailto:${MAIL}?subject=${encodeURIComponent("شاركنا رأيك — أبجد")}`;
 const FOOT = `<footer><div class="wrap"><p>أُعدّ هذا العمل ابتغاء الأجر وعموم النفع، ويُسمح بنشره ومشاركته مجانًا للأغراض غير التجارية. لا تنسوا صاحبه من دعائكم 🤍</p><span><a href="#bank">⟦book⟧ بنك الأسئلة</a> · <a href="${FEED}">⟦msg⟧ شاركنا رأيك</a></span></div><div class="wrap contact"><a href="mailto:${MAIL}">⟦mail⟧ للتواصل <bdi dir="ltr">${MAIL}</bdi></a><a href="https://abjad-huruf.muj758.chatgpt.site" target="_blank" rel="noopener">الموقع الأصلي ⟦ext⟧</a></div></footer>`;
@@ -593,6 +594,7 @@ function ringControls(B) {
 const allControls = (B) => `<div class="judgebox"><p>الجواب مفتوح للجميع — مين جاوب صح؟</p><div class="pair"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button></div><div class="pair"><button class="btn red" data-a="other">⟦redo⟧ ما حد عرف — سؤال جديد</button><button class="btn line" data-a="reveal">⟦eye⟧ اكشف الجواب</button></div></div>`;
 
 // ── الصفحة الرئيسية ──────────────────────────────────────────────────────
+const COVER_ART = `<svg viewBox="0 0 560 370" aria-hidden="true"><g fill="none" stroke="white" opacity=".35" stroke-width="1.3"><ellipse cx="275" cy="191" rx="260" ry="108" transform="rotate(-22 275 191)" stroke-dasharray="6 6"/><circle cx="279" cy="183" r="171" opacity=".4"/><circle cx="279" cy="183" r="148" opacity=".45"/></g><path d="M87 94l-24 -13m34 -1L85 52m28 23L111 60M451 271l28 10m-36 5l14 23m-33 -12l3 12" stroke="#B6D43A" stroke-width="5" stroke-linecap="round" fill="none"/><path transform="translate(435 56) scale(1.2)" d="M0 -23Q2 -2 20 0Q2 2 0 23Q-2 2 -20 0Q-2 -2 0 -23" fill="#B6D43A"/><path transform="translate(464 79) scale(0.45)" d="M0 -23Q2 -2 20 0Q2 2 0 23Q-2 2 -20 0Q-2 -2 0 -23" fill="white"/><path transform="translate(82 278) scale(0.95)" d="M0 -23Q2 -2 20 0Q2 2 0 23Q-2 2 -20 0Q-2 -2 0 -23" fill="white"/><path transform="translate(106 297) scale(0.5)" d="M0 -23Q2 -2 20 0Q2 2 0 23Q-2 2 -20 0Q-2 -2 0 -23" fill="#B6D43A"/><path transform="translate(509 200) scale(0.6)" d="M0 -23Q2 -2 20 0Q2 2 0 23Q-2 2 -20 0Q-2 -2 0 -23" fill="#B6D43A"/><path transform="translate(214 23) scale(0.4)" d="M0 -23Q2 -2 20 0Q2 2 0 23Q-2 2 -20 0Q-2 -2 0 -23" fill="white"/><g fill="#B6D43A"><circle cx="51" cy="205" r="4"/><circle cx="350" cy="344" r="4"/><circle cx="496" cy="104" r="5"/></g></svg>`;
 const ICONS = { grid: "⟦hex⟧", speed: "⟦zap⟧", room: "⟦users⟧", daily: "⟦cal⟧" };
 const STEPS = `<div class="steps">
   <div><b>١</b><article><h3>قسّموا الفرق</h3><p>الأزرق يصل أعلى اللوحة بأسفلها، والأخضر يصل اليمين باليسار.</p></article></div>
@@ -610,11 +612,11 @@ function pageHome() {
       <div class="actions"><a class="btn green" href="#games">⟦play⟧ اختر تحدّيك</a>${cont ? `<a class="btn ghost" href="#board">تابع الجولة ⟦arrow⟧</a>` : `<a class="btn ghost" href="#join">⟦door⟧ انضم لمجلس</a>`}</div>
       <div class="facts"><span>⟦book⟧ ١٬٦٨٠ سؤالًا</span><i></i><span>⟦hex⟧ ٢٨ حرفًا</span><i></i><span>⟦users⟧ ٤ تحديات</span></div>
     </article>
-    <div class="cover">${["أ", "ب", "ج", "د"].map((l, i) => `<a href="#setup" class="tile t${i}" tabindex="-1" aria-label="بدء التحدي">${l}</a>`).join("")}</div>
+    <div class="cover">${COVER_ART}${["أ", "ب", "ج", "د"].map((l, i) => `<a href="#setup" class="tile t${i}" tabindex="-1" aria-label="بدء التحدي">${l}</a>`).join("")}</div>
   </div></section></div>
   <section class="sec wrap" id="games">
-    <h2>اختر تحدّيك</h2>
-    <div class="choices four">${[["grid", "#setup"], ["speed", "#speed"], ["room", "#room"], ["daily", "#daily"]].map(([k, h]) => `<a class="choice" href="${h}"><span class="icbox">${ICONS[k]}</span><h3>${TITLES[k]}</h3><p>${DESCS[k]}</p><span class="go">⟦arrow⟧</span></a>`).join("")}</div>
+    <h2 class="nodot">اختر تحدّيك</h2>
+    <div class="choices four">${[["grid", "#setup"], ["speed", "#speed"], ["room", "#room"], ["daily", "#daily"]].map(([k, h]) => `<a class="choice" href="${h}"><span class="art">${ICONS[k]}${k === "grid" ? "<b>أ</b>" : ""}</span><h3>${TITLES[k]}</h3><p>${DESCS[k]}</p><span class="go">⟦arrow⟧</span></a>`).join("")}</div>
     <p class="note" style="margin-top:14px">تحدي الحروف والمجالس تقدر تلعبها على شاشة واحدة، أو بشاشة عرض وجوالات مربوطة بالباركود. وسرعة البديهة تقدر تعرضها على شاشة ثانية.</p>
     <form id="join2" class="codebox"><b>⟦qr⟧ عندك رمز لعبة شغالة؟</b><input class="codein" name="code" placeholder="ABCD" maxlength="6" autocomplete="off" autocapitalize="characters" required aria-label="رمز اللعبة"><div class="row"><button class="btn" name="as" value="host">⟦crown⟧ ادخل كمدير اللعبة</button><button class="btn line" name="as" value="tv">⟦tv⟧ شاشة عرض</button><a class="linkbtn" href="#screens">خيارات ثانية</a></div></form>
   </section>
@@ -665,7 +667,7 @@ function pageGridSetup() {
 }
 function pageScreens() {
   return `<div class="page">${NAV("ربط الأجهزة", TOOLS())}<div class="card">
-    <h2>ربط الأجهزة</h2><p class="sub">اكتب الرمز اللي يطلع على الجهاز الثاني</p>
+    <span class="art">⟦qr⟧</span><h2>ربط الأجهزة</h2><p class="sub">اكتب الرمز اللي يطلع على الجهاز الثاني</p>
     <form id="join2" class="form"><input class="codein" name="code" placeholder="ABCD" maxlength="6" autocomplete="off" autocapitalize="characters" required>
       <div class="pair"><button class="btn" name="as" value="tv">افتح كشاشة عرض</button><button class="btn green" name="as" value="host">افتح كمدير اللعبة</button></div>
       <div class="pair"><button class="btn line" name="as" value="bell0">جرس الفريق الأول</button><button class="btn line" name="as" value="bell1">جرس الفريق الثاني</button></div>

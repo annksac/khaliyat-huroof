@@ -338,7 +338,6 @@ svg.ic{width:1.2em;height:1.2em;flex-shrink:0;stroke-width:2.1}
 .choice .icbox svg.ic{width:30px;height:30px}
 .choice:hover .icbox{background:var(--blue);color:white}
 .choice .go svg.ic{width:22px;height:22px}
-.art{border-radius:0;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);width:64px;height:72px}
 /* بطاقات الفرق: حواف حادة وشريط بلون الفريق */
 .team{border-radius:0;border:1.5px solid var(--line);border-top:7px solid var(--c1);box-shadow:0 8px 24px #0b1f7a12}
 .team2{border-top-color:var(--c2)}
@@ -368,9 +367,9 @@ svg.ic{width:1.2em;height:1.2em;flex-shrink:0;stroke-width:2.1}
 .judgebox{border-radius:0}
 .ringc .disc svg{stroke-width:1.8}
 .time{display:inline-flex;align-items:center;gap:6px}
-.panel{border-radius:6px}
-.card{border-radius:6px}
-.session{border-radius:6px}
+.panel{border-radius:22px}
+.card{border-radius:24px}
+.session{border-radius:22px}
 details{border-radius:0}
 .history{border-radius:0}
 .stepper b{min-width:50px}
@@ -452,6 +451,25 @@ button,a{touch-action:manipulation}
 .edge1{stroke:var(--e1)}.edge2{stroke:var(--e2)}
 .hx.o1 .rim{stroke:var(--e1);stroke-width:1.1;stroke-linejoin:round}
 .hx.o2 .rim{stroke:var(--e2);stroke-width:1.1;stroke-linejoin:round}
+/* ── تفاصيل التصميم الأصلي: الغلاف المزخرف، أيقونات التحديات المائلة مع النجمة ── */
+.cover{animation:rise .65s ease both}
+.cover>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tile{border:.35cqw solid #fff6;z-index:1}
+.t0{z-index:2}
+.art{justify-self:center;position:relative;display:grid;place-items:center;width:66px;height:66px;font-size:34px;background:#f0f3ff;color:var(--blue);border-radius:22px;transform:rotate(-7deg);clip-path:none}
+.art:after{content:"";position:absolute;width:26px;height:26px;right:-9px;top:-11px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-24 -24 48 48'%3E%3Cpath d='M0 -23Q2 -2 20 0Q2 2 0 23Q-2 2 -20 0Q-2 -2 0 -23' fill='%23B6D43A'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(7deg)}
+.art svg.ic{width:34px;height:34px}
+.art b{position:absolute;font-size:17px;font-weight:800;line-height:1;padding-top:1px}
+.choice .art{justify-self:start;margin-bottom:6px}
+.choice h3{color:var(--blue);font-size:clamp(21px,1.7vw,27px);margin-top:6px}
+.choice .go{left:18px;top:20px}
+.choice:hover{transform:translateY(-5px)}
+.choice:hover .art{background:#e6ebff}
+.sec h2.nodot:after{display:none}
+.codebox{border-radius:20px;border:1px solid #dfe4f6;background:#fff}
+@media(max-width:700px){.art{width:48px;height:48px;font-size:26px;border-radius:16px}.art svg.ic{width:26px;height:26px}.art b{font-size:14px}.art:after{width:20px;height:20px;right:-7px;top:-9px}}
+.navtitle:has(.links){overflow:visible;flex:1;display:flex;justify-content:flex-end}
+.links a.active:after{inset:auto 22% -14px;height:3px}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}
