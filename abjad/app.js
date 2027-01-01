@@ -5,6 +5,13 @@
 import { Q, CATS, TYPES } from "./questions.js?v=2";
 
 // ── الأساسيات ───────────────────────────────────────────────────────────
+const APP_V = 31; // يزيد مع كل تحديث، ولو الجهاز فاتح نسخة قديمة يحدّث نفسه
+fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).then((j) => {
+  if (j && +j.v > APP_V && sessionStorage.getItem("abjad:upd") !== String(j.v)) {
+    sessionStorage.setItem("abjad:upd", String(j.v));
+    const u = new URL(location.href); u.searchParams.set("_v", j.v); location.replace(u.toString());
+  }
+}).catch(() => {});
 const qs = new URLSearchParams(location.search);
 const BROKER = qs.get("broker") || "wss://broker.emqx.io:8084/mqtt";
 const room = (qs.get("r") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
@@ -872,7 +879,7 @@ const showChips = (sh, bellLabel = "جوالات الجرس", noTV = false) => `
 const readShow = (f) => ({ ctl: f.has("sh_ctl"), tv: f.has("tvq") ? f.get("tvq") !== "read" : f.has("sh_tv"), bell: f.has("sh_bell"), one: f.has("sh_one") });
 const tvqOf = (sh = {}, v = {}) => (v.tv === false ? "show" : sh.tv ? "both" : "read");
 const tvqField = (sh, v) => `<div class="fld"><b>⟦tv⟧ السؤال على شاشة العرض</b>${seg("tvq", [["both", "يقرأ ويعرض", "صوت + كتابة"], ["read", "يقرأ بس", "صوت بدون كتابة"], ["show", "يعرض بس", "كتابة بدون صوت"]], tvqOf(sh, v))}</div>`;
-const voiceChips = (v = {}, sh = {}) => `<div class="fld"><b>⟦speak⟧ قراءة السؤال بصوت</b><div class="chips"><label><input type="checkbox" name="rd_one"${v.one !== false ? " checked" : ""}>اللعب بشاشة واحدة يقرأ السؤال</label><label><input type="checkbox" name="sh_one"${sh.one !== false ? " checked" : ""}>يظهر نص السؤال في اللعب بشاشة واحدة</label></div><small class="note">جوال المدير ما يقرأ أبدًا. تبي صوت بس بدون كتابة؟ فعّل القراءة وشيل ظهور النص من الشاشة (لشاشة العرض من «وين يظهر نص السؤال»).</small></div>`;
+const voiceChips = (v = {}, sh = {}) => `<div class="fld"><b>⟦speak⟧ قراءة السؤال بصوت</b><div class="chips"><label><input type="checkbox" name="rd_one"${v.one !== false ? " checked" : ""}>يقرأ السؤال بصوت</label><label><input type="checkbox" name="sh_one"${sh.one !== false ? " checked" : ""}>يظهر نص السؤال مكتوب</label></div><small class="note">تبي صوت بس بدون كتابة؟ خلّ القراءة وشيل «يظهر نص السؤال».</small></div>`;
 const readVoice = (f) => ({ tv: f.has("tvq") ? f.get("tvq") !== "show" : f.has("rd_tv"), one: f.has("rd_one") });
 const TIMERS = [10, 15, 20, 30, 45, 60, 90, 0];
 const secField = (v, label = "وقت الإجابة بعد ضغط الجرس") => `<div class="fld"><b>${label}</b><div class="secin"><input type="number" name="timer" min="0" max="60" step="1" inputmode="numeric" value="${+v || 0}"><span>ثانية</span></div><div class="quick">${[3, 5, 10, 15, 20, 30, 45, 60].map((n) => `<button type="button" data-a="setsec" data-v="${n}" class="${+v === n ? "on" : ""}${n === 5 ? " rec" : ""}">${ar(n)}${n === 5 ? "<i>موصى به</i>" : ""}</button>`).join("")}<button type="button" data-a="setsec" data-v="0" class="${+v ? "" : "on"}">بدون</button></div><small class="note"><b>التوصية: ٥ ثواني</b> — الأنسب للعب. المؤقت يبدأ أول ما فريق يضغط الجرس.</small></div>`;
@@ -883,21 +890,24 @@ const colorFields = (cols) => `<div class="fld"><b>ألوان الفرق</b><div
 
 function gridForm(p, inGame) {
   const cols = p.colors || DEFC;
-  return `<form id="gridSetup" class="form">
-    ${inGame ? "" : `<div class="fld"><b>طريقة اللعب</b>${seg("where", [["one", "شاشة واحدة", "اللوحة والأسئلة على هذا الجهاز"], ["two", "جوال + شاشة عرض", "هذا الجهاز يعرض، وجوالك يتحكم"], ["auto", "⟦bot⟧ تلقائي", "بدون مدير: الشاشة تقرأ، والأجراس تختار وتجاوب"]], ls.get("abjad:where") || "one")}</div>`}
+  const w = inGame ? "two" : ls.get("abjad:where") || "one";
+  const sh = p.show || defShow();
+  return `<form id="gridSetup" class="form w-${w}">
+    ${inGame ? "" : `<div class="fld"><b>طريقة اللعب</b>${seg("where", [["one", "شاشة واحدة", "اللوحة والأسئلة على هذا الجهاز"], ["two", "جوال + شاشة عرض", "هذا الجهاز يعرض، وجوالك يتحكم"], ["auto", "⟦bot⟧ تلقائي", "بدون مدير: الشاشة تقرأ، والأجراس تختار وتجاوب"]], w)}</div>`}
     <div class="pair"><label class="ink1">الفريق الأول<input name="a" value="${esc(p.names[0])}" maxlength="18" required></label><label class="ink2">الفريق الثاني<input name="b" value="${esc(p.names[1])}" maxlength="18" required></label></div>
     ${colorFields(cols)}
     <div class="fld"><b>حجم اللوحة</b>${seg("size", [[4, "٤ × ٤", "١٦ خلية"], [5, "٥ × ٥", "أقل · ٢٥ خلية"], [7, "٧ × ٧", "أكثر · ٤٩ خلية"]], p.size)}</div>
     <div class="fld"><b>شكل إطار اللوحة</b>${seg("frame", [["box", "⟦hex⟧ مستقيم", "الشكل الحالي"], ["zig", "⟦hex⟧ متصل بالخلايا", "الطرف يمشي مع حواف الحروف"]], p.frame || "box")}</div>
     ${secField(p.timer)}
 
-    <label class="check"><input type="checkbox" name="bells"${p.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
-    <label class="check"><input type="checkbox" name="hostPlays"${p.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين</label>
-    <small class="note" style="margin-top:-12px">ما يظهر للمدير الجواب أبد؛ يكتب جواب اللاعب والموقع يقول صح ولا خطأ (يتسامح مع الهمزات والأخطاء البسيطة).</small>
-    <small class="note" style="margin-top:-12px">أول فريق يضغط الجرس ياخذ وقت إجابة بنفس وقت السؤال، وإذا ما جاوب صح تنتقل الفرصة للفريق الثاني بوقت مفتوح. على شاشة واحدة الجرس على الشاشة، ومع شاشة العرض كل فريق يمسح باركود جرسه (يقدر أكثر من شخص).</small>
-    ${tvqField(p.show || defShow(), p.voice || {})}
-    ${showChips(p.show || defShow(), undefined, true)}
-    ${voiceChips(p.voice, p.show || {})}
+    <small class="note only-auto">النمط التلقائي: الشاشة تفتح الأسئلة وتقرأها لحالها، وكل فريق يمسح باركود جرسه: يجاوب منه، واللي يجاوب صح يختار الحرف الجاي.</small>
+    <label class="check no-auto"><input type="checkbox" name="bells"${p.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
+    <label class="check no-auto"><input type="checkbox" name="hostPlays"${p.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين</label>
+    <small class="note no-auto" style="margin-top:-12px">ما يظهر للمدير الجواب أبد؛ يكتب جواب اللاعب والموقع يقول صح ولا خطأ (يتسامح مع الهمزات والأخطاء البسيطة).</small>
+    <small class="note no-auto" style="margin-top:-12px">أول فريق يضغط الجرس ياخذ وقت إجابة بنفس وقت السؤال، وإذا ما جاوب صح تنتقل الفرصة للفريق الثاني بوقت مفتوح. على شاشة واحدة الجرس على الشاشة، ومع شاشة العرض كل فريق يمسح باركود جرسه (يقدر أكثر من شخص).</small>
+    <div class="no-one">${tvqField(sh, p.voice || {})}</div>
+    <div class="fld no-one"><b>وين يظهر نص السؤال بعد؟</b><div class="chips"><label class="only-two"><input type="checkbox" name="sh_ctl"${sh.ctl !== false ? " checked" : ""}>جوال مدير اللعبة</label><label><input type="checkbox" name="sh_bell"${sh.bell ? " checked" : ""}>جوالات الجرس</label></div><small class="note">الجواب يظهر دائمًا بعد كل سؤال.</small></div>
+    <div class="only-one">${voiceChips(p.voice, sh)}</div>
     ${catChips(p.cats)}
     <button class="btn wide">ابدأ اللعب ⟦arrow⟧</button>
   </form>`;
@@ -909,7 +919,7 @@ function readGrid(f) {
 }
 function pageGridSetup() {
   applyColors(prefs("grid").colors);
-  return `<div class="page">${NAV(TITLES.grid, TOOLS())}<div class="card"><span class="art">⟦hex⟧<b>أ</b></span><h2>إعداد التحدي</h2><p class="sub">فريقان وحكم — على شاشة واحدة أو بجوال وشاشة عرض</p>${gridForm(prefs("grid"))}
+  return `<div class="page">${NAV(TITLES.grid, TOOLS())}<div class="card"><span class="art">⟦hex⟧<b>أ</b></span><h2>إعداد التحدي</h2><p class="sub">فريقان — بشاشة واحدة، أو بجوال وشاشة عرض، أو تلقائي بدون مدير</p>${gridForm(prefs("grid"))}
     <div class="or">أو</div><div class="pair"><a class="btn line sm" href="#screens">عندي رمز من جهاز ثاني</a><button class="btn line sm" data-a="howModal">طريقة اللعب</button></div></div></div>`;
 }
 function pageScreens() {
@@ -992,9 +1002,9 @@ function panels() {
       ${secField(S.timer)}
       <div class="fld"><b>حجم خط السؤال</b><div class="secin"><input type="range" name="qsize" min="0.6" max="1.4" step="0.05" value="${S.qsize || 1}" id="qsizeIn"><span id="qsizeOut">${ar(Math.round((S.qsize || 1) * 100))}٪</span></div><small class="note">يتغير على كل الشاشات. وعلى شاشة العرض فيه زر أ− وأ+ لو تبي تضبطه عليها بس.</small></div>
       <label class="check"><input type="checkbox" name="bells"${S.bells ? " checked" : ""}> ⟦bell⟧ جرس لكل فريق</label>
-      <label class="check"><input type="checkbox" name="hostPlays"${S.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين (ما يشوف الجواب، يكتبه ويتصحح)</label>
+      ${S.auto ? "" : `<label class="check"><input type="checkbox" name="hostPlays"${S.hostPlays ? " checked" : ""}> ⟦users⟧ المدير يلعب مع اللاعبين (ما يشوف الجواب، يكتبه ويتصحح)</label>`}
       ${role === "host" ? tvqField(S.show, S.voice) + (AUTO ? "" : showChips(S.show, undefined, true)) : ""}
-      ${voiceChips(S.voice, S.show)}
+      ${role === "host" ? "" : voiceChips(S.voice, S.show)}
       ${role === "host" ? `<label class="check"><input type="checkbox" name="auto"${S.auto ? " checked" : ""}> ⟦bot⟧ النمط التلقائي (بدون مدير: الأجراس تختار الحروف وتكتب الأجوبة)</label>` : ""}
       ${catChips(S.cats)}
       ${role === "host" ? `<div class="fld"><b>⟦crown⟧ مدير اللعبة</b><p class="note" style="margin:0">تبي شخص ثاني يصير المدير؟ يمسح الباركود أو يكتب الرمز <b dir="ltr">${room}</b> في الصفحة الرئيسية ← «ادخل كمدير اللعبة». آخر جهاز يدخل هو اللي يتحكم.</p><div class="row">${qrLink(link.host(room, "grid"), "مدير اللعبة")}<button type="button" class="linkbtn" data-a="copy" data-u="${esc(link.host(room, "grid"))}">⟦copy⟧ نسخ رابط المدير</button></div></div>` : ""}
@@ -1615,6 +1625,7 @@ document.addEventListener("submit", (e) => {
 });
 document.addEventListener("input", (e) => {
   const t = e.target, id = t.id, b = ui.bank;
+  if (t.name === "where" && t.form?.id === "gridSetup") { t.form.className = `form w-${t.value}`; ls.set("abjad:where", t.value); return; } // نعرض بس الخيارات اللي تهم هذي الطريقة
   if (id === "lvsel") { ui.lv = +t.value; render(); return; }
   if (id === "rateIn") { ls.set("abjad:rate", +t.value); document.getElementById("rateOut").textContent = ar(Math.round(+t.value * 100)) + "٪"; return; }
   if (id === "qsizeIn") { document.getElementById("qsizeOut").textContent = ar(Math.round(+t.value * 100)) + "٪"; document.documentElement.style.setProperty("--qs", String(+t.value * (ls.get("abjad:qzoom") || 1))); return; }

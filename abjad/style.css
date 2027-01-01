@@ -664,3 +664,6 @@ button.ansbox{font:inherit;cursor:pointer;color:inherit;width:100%}
 .qbox.setq .panel{margin:0;border:0;padding:0;box-shadow:none}
 .tvgame>nav,.tvgame header{position:relative;z-index:30}
 .modal:has(.setq){z-index:45}
+
+/* إعداد التحدي: نعرض بس الخيارات اللي تهم الطريقة المختارة */
+.w-one .no-one,.w-one .only-two,.w-one .only-auto,.w-two .only-one,.w-two .only-auto,.w-auto .no-auto,.w-auto .only-one,.w-auto .only-two{display:none!important}
