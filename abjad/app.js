@@ -399,9 +399,14 @@ function netConnect(onConnect, onMessage) {
 function connect() {
   if (!room) return;
   mq = netConnect((c) => {
-    if (!connectedAt) { connectedAt = Date.now(); if (role === "host" && !S) setTimeout(render, 2600); }
+    if (!connectedAt) { connectedAt = Date.now(); if (role === "host" && !S) setTimeout(render, 3300); }
     c.subscribe(`${T}/s`, { qos: 1 });
     if (role === "tv" && V && !V.host) setTimeout(() => { if (V && !V.host) pub("s", V, true); }, 600); // الشاشة تعيد نشر اللعبة لين يستلمها جوال المدير
+    if (role === "tv") setTimeout(() => { // ما فيه لعبة محفوظة بالرمز → الشاشة تنشر اللي معروض عليها بإعداداتها، عشان المدير يستلمها بدل الإعدادات الافتراضية
+      if (gotState || (urlMode && urlMode !== "grid")) return;
+      if (!V || V.mode !== "grid") { const ph = placeholder(), X = create("grid", prefs("grid")); if (ph.letters.length === X.letters.length) X.letters = ph.letters; X.rev = 1; V = X; ls.set(HKEY, X); render(); }
+      pub("s", V, true);
+    }, 2200);
     if (role === "host") { c.subscribe(`${T}/a`, { qos: 1 }); publish(); }
     else { c.subscribe([`${T}/hb`, `${T}/p/${me}`], { qos: 1 }); pub("a", { t: "hello", role, id: me }); ping(); }
     render();
@@ -424,8 +429,10 @@ function connect() {
   }, 5000);
 }
 function ping() { let n = 0; clearInterval(pingT); const go1 = () => pub("a", { t: "ping", id: me, c: Date.now() }); go1(); pingT = setInterval(() => { go1(); if (++n > 8) { clearInterval(pingT); pingT = setInterval(go1, 15000); } }, 600); }
+let gotState = false;
 function onState(m, pkt) {
   if (!m) return;
+  gotState = true;
   if (m.reset) { if (role === "host") { if (S && S.host !== me) { S = null; ls.del(HKEY); } } else V = null; render(); return; }
   if (m.v !== 2) return;
   if (role === "host") { // جهاز مدير ثاني غيّر الحالة — نمشي على الأحدث
@@ -576,18 +583,21 @@ function headline(B) {
   return `<h2>دور <em class="ink${B.turn + 1}">${esc(B.names[B.turn])}</em></h2><small>${L ? "سؤال حرف «" + L + "»" : "اختر حرفًا من اللوحة"} · الجولة ${ar(B.round)}</small>`;
 }
 // دائرة الجرس: نص بنص قبل الضغط، وتتعبى بلون الفريق اللي ضغط أسرع
-function ringCircle(B, big) {
+function ringCircle(B, big) { // جرسين صغار تحت السؤال: الاثنين مطفيين، واللي يضغط أول يولع جرسه بلون فريقه
   const c = B.cur; if (!B.bells || !c || c.rev) return "";
-  const cls = `ringc${big ? " big" : ""}`;
-  if (c.ring) {
-    const t = c.ring.team, n = esc(B.names[t]);
-    const txt = c.ring.pass ? `<b>${n} يجاوبون</b><small>الفرصة انتقلت لهم — وقت مفتوح</small>` : `<b>${n}</b><small>${c.ring.name ? esc(c.ring.name) + " — " : ""}ضغط أسرع!</small>${timeTag(c.ring)}`;
-    return `<div class="${cls} on t${t + 1}"><div class="disc">${BELL_FILL}</div>${txt}</div>`;
-  }
-  if (c.all) return `<div class="${cls} split"><div class="disc">${BELL_FILL}</div><b>الجواب مفتوح للجميع</b><small>أي فريق يعرف يجاوب</small></div>`;
-  const open = [0, 1].filter((t) => !c.tried.includes(t));
-  if (open.length === 1) return `<div class="${cls} on t${open[0] + 1} soft"><div class="disc">${BELL_FILL}</div><b>الفرصة لفريق ${esc(B.names[open[0]])}</b></div>`;
-  return `<div class="${cls} split"><div class="disc">${BELL_FILL}</div><b>جرس الفريقين</b><small>أول من يضغط يجاوب</small></div>`;
+  const r = c.ring, tap = role === "local" && !r && !c.all;
+  const bell = (t) => {
+    const lit = r && r.team === t, tried = c.tried.includes(t) && !lit, open = c.all || (!r && !tried && c.tried.length === 1);
+    const st = lit ? " lit" : tried ? " out" : open ? " open" : "";
+    const tag = tap && !tried ? "button" : "div", act = tap && !tried ? ` data-a="ringLocal" data-t="${t}"` : "";
+    return `<${tag} class="bellx t${t + 1}${st}"${act}><span class="disc">${BELL_FILL}</span><b>${esc(B.names[t])}</b>${lit && r.name ? `<small>${esc(r.name)}</small>` : tried ? `<small>جاوبوا غلط</small>` : ""}</${tag}>`;
+  };
+  let msg;
+  if (r) msg = r.pass ? `الفرصة انتقلت لـ<b class="ink${r.team + 1}">${esc(B.names[r.team])}</b> — وقت مفتوح` : `<b class="ink${r.team + 1}">${esc(B.names[r.team])}</b> ضغطوا أسرع ${timeTag(r)}`;
+  else if (c.all) msg = "الجواب مفتوح للجميع";
+  else if (c.tried.length === 1) msg = `الفرصة لفريق <b class="ink${2 - c.tried[0]}">${esc(B.names[1 - c.tried[0]])}</b>`;
+  else msg = tap ? "اضغطوا جرس فريقكم — أول من يضغط يجاوب" : "أول من يضغط الجرس يجاوب";
+  return `<div class="bells2${big ? " big" : ""}${r ? " has" : ""}"><div class="pairb">${bell(0)}${bell(1)}</div><p class="bmsg">${msg}</p></div>`;
 }
 function qhead(B, c) {
   const team = c.ring ? c.ring.team : c.by, L = B.letters[c.cell];
@@ -703,7 +713,6 @@ function gridQuestionBox(B, who) { // who: local | host
   else if (B.bells && c.all) mid = `${answerArea(B, who)}${ringCircle(B)}${allControls(B)}`;
   else if (B.bells) {
     mid = `${answerArea(B, who)}${ringCircle(B)}`;
-    if (who === "local") mid += `<div class="pair">${[0, 1].map((t) => `<button class="btn ring t${t + 1}" data-a="ringLocal" data-t="${t}"${c.tried.includes(t) ? " disabled" : ""}>${BELL_SVG} ${esc(B.names[t])}</button>`).join("")}</div>`;
     mid += `<p class="note" style="margin:0">أو احكم بيدك:</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="other">⟦redo⟧ ما حد عرف — سؤال جديد</button></div><button class="linkbtn" data-a="reveal">⟦eye⟧ اكشف الجواب للجميع</button>`;
   } else {
     mid = who === "host" || B.hostPlays ? `${answerArea(B, who)}<p class="note" style="margin:0">من أجاب إجابة صحيحة؟</p><div class="dec"><button class="btn t1" data-a="decide" data-t="0">⟦check⟧ ${esc(B.names[0])}</button><button class="btn t2" data-a="decide" data-t="1">⟦check⟧ ${esc(B.names[1])}</button><button class="btn red" data-a="decide" data-t="-1">⟦x⟧ لا أحد</button></div><button class="btn line sm" data-a="reveal">⟦eye⟧ اكشف الجواب للجميع</button>` : `<button class="btn wide" data-a="reveal">⟦eye⟧ كشف الإجابة</button>`;
@@ -724,13 +733,13 @@ function pageGridLocal() {
   const B = S;
   if (wide()) { // لابتوب أو آيباد: اللوحة جنب، والسؤال في عمود جانبي بدل نافذة تغطي اللوحة
     const side = B.cur ? `<div class="qbox qside">${gridQuestionBox(B, "local")}</div>` : idleSide(B);
-    return `<div class="game split">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
-    <div class="splitwrap"><div class="stage">${headline(B)}<div class="field">${teamCard(B, 0, true)}${teamCard(B, 1, true)}${frame(B, !B.win)}</div></div>
+    return `<div class="game split">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="toRemote" title="ربط شاشة عرض وأجراس">⟦qr⟧</button><button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
+    <div class="splitwrap"><div class="stage">${headline(B)}${B.cur ? "" : `<button class="btn line sm qrbtn" data-a="toRemote">⟦qr⟧ اربط شاشة عرض أو أجراس بالجوال</button>`}<div class="field">${teamCard(B, 0, true)}${teamCard(B, 1, true)}${frame(B, !B.win)}</div></div>
     <aside class="side">${side}${panels()}<div class="sidelinks"><button class="linkbtn" data-a="undo">⟦undo⟧ تراجع عن آخر حكم</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><button class="linkbtn" data-a="round">⟦redo⟧ جولة جديدة</button></div></aside></div>${cellMenu()}</div>`;
   }
   const modal = B.cur ? `<div class="modal"><div class="qbox">${gridQuestionBox(B, "local")}</div></div>` : "";
-  return `<div class="game">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
-    <div class="arena">${headline(B)}
+  return `<div class="game">${NAV(TITLES.grid, TOOLS(`${FRAMEBTN}<button data-a="toRemote" title="ربط شاشة عرض وأجراس">⟦qr⟧</button><button data-a="howModal" title="طريقة اللعب">⟦help⟧</button><button data-a="undo" title="تراجع">⟦undo⟧</button>`))}
+    <div class="arena">${headline(B)}${B.cur ? "" : `<button class="btn line sm qrbtn" data-a="toRemote">⟦qr⟧ اربط شاشة عرض أو أجراس بالجوال</button>`}
       <div class="field">${teamCard(B, 0, true)}${frame(B, !B.win)}${teamCard(B, 1, true)}</div>
       <div class="center">${B.win ? `<button class="btn green" data-a="round">تحدٍّ جديد ⟦arrow⟧</button>` : ""}<button class="linkbtn" data-a="undo">⟦undo⟧ تراجع عن آخر حكم</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><a class="linkbtn" href="#setup">⟦redo⟧ لعبة جديدة</a></div>
       ${panels()}
@@ -782,12 +791,12 @@ function pageGridHost() {
   if (wide()) {
     const side = c ? `<div class="qbox qside">${r ? `<div class="alertbar t${r.team + 1}">${BELL_SVG}<span><b>${esc(B.names[r.team])}</b> ${r.pass ? "— الفرصة لهم" : "ضغط أسرع" + (r.name ? " — " + esc(r.name) : "")}</span></div>` : ""}${gridQuestionBox(B, "host")}</div>` : idleSide(B);
     return `<div class="game split">${NAV("مدير اللعبة", TOOLS(`${FRAMEBTN}<button data-a="link" title="الباركودات">⟦qr⟧</button>`))}
-    <div class="splitwrap"><div class="stage"><div class="row" style="align-items:center;justify-content:center">${stat(tvOk, "شاشة العرض متصلة", "شاشة العرض مو متصلة")}<span class="note">· رمز <b dir="ltr">${room}</b> · الجولة ${ar(B.round)}</span></div>
+    <div class="splitwrap"><div class="stage"><div class="row" style="align-items:center;justify-content:center">${stat(tvOk, "شاشة العرض متصلة", "شاشة العرض مو متصلة")}<span class="note">· رمز <b dir="ltr">${room}</b> · الجولة ${ar(B.round)}</span></div><button class="btn line sm qrbtn" data-a="link">⟦qr⟧ باركودات شاشة العرض والأجراس</button>
       <div class="field">${teamCard(B, 0, true)}${teamCard(B, 1, true)}${frame(B, true)}</div></div>
     <aside class="side">${side}${panels()}<div class="sidelinks"><button class="linkbtn" data-a="undo">⟦undo⟧ تراجع</button><button class="linkbtn" data-a="panel" data-p="names">⟦pen⟧ الأسماء والنقاط</button><button class="linkbtn" data-a="panel" data-p="gset">⟦cog⟧ الإعدادات والألوان</button><button class="linkbtn" data-a="round">⟦redo⟧ جولة جديدة</button><button class="linkbtn" data-a="newGame">⟦plus⟧ لعبة جديدة</button><button class="linkbtn" data-a="link">⟦qr⟧ الباركودات</button><button class="linkbtn" data-a="becomeTV">⟦tv⟧ هذا الجهاز شاشة العرض</button></div></aside></div>${cellMenu()}${ui.link ? linkModal() : ""}</div>`;
   }
-  return `<div class="game ctl">${NAV("مدير اللعبة", TOOLS(`<button data-a="link" title="الباركودات">⟦qr⟧</button>`))}
-    <div class="arena"><div class="row" style="align-items:center">${stat(tvOk, "شاشة العرض متصلة", "شاشة العرض مو متصلة")}<span class="note">· رمز <b dir="ltr">${room}</b> · الجولة ${ar(B.round)}</span></div>
+  return `<div class="game ctl">${NAV("مدير اللعبة", TOOLS(`${FRAMEBTN}<button data-a="link" title="الباركودات">⟦qr⟧</button>`))}
+    <div class="arena"><div class="row" style="align-items:center">${stat(tvOk, "شاشة العرض متصلة", "شاشة العرض مو متصلة")}<span class="note">· رمز <b dir="ltr">${room}</b> · الجولة ${ar(B.round)}</span></div>${c ? "" : `<button class="btn line sm qrbtn" data-a="link">⟦qr⟧ باركودات شاشة العرض والأجراس</button>`}
       ${c ? panel : ""}
       <div class="field">${teamCard(B, 0, true)}${frame(B, true)}${teamCard(B, 1, true)}</div>
       ${c ? "" : panel}
@@ -1087,7 +1096,7 @@ function route() {
       if (urlMode === "room") return `<div class="page">${NAV(TITLES.room, TOOLS())}<div class="card"><p>جارٍ فتح المجلس…</p><a class="btn line sm" href="${base}#room">إعداد مجلس جديد</a></div></div>`;
       if (urlMode === "speed") return `<div class="page">${NAV(TITLES.speed, TOOLS())}<div class="card"><p>جارٍ فتح الجولة…</p><a class="btn line sm" href="${base}#speed">جولة جديدة</a></div></div>`;
       applyColors(prefs("grid").colors);
-      const waiting = !online || Date.now() - connectedAt < 2500;
+      const waiting = !online || Date.now() - connectedAt < 3200;
       if (!waiting) { S = create("grid", GRID_DEFAULTS()); setTimeout(commit, 0); return ""; } // ما فيه لعبة → نفتح لعبة بالإعدادات الافتراضية على طول
       if (waiting) return `<div class="page">${NAV("مدير اللعبة", TOOLS())}<div class="card center-card"><span class="art">⟦crown⟧</span><h2>جاري فتح اللعبة…</h2><p class="sub">الرمز <b dir="ltr">${room}</b> — ثواني وتصير مدير اللعبة</p><div class="loader"><i></i><i></i><i></i></div></div></div>`;
       return `<div class="page">${NAV("مدير اللعبة", TOOLS(`<button data-a="link">⟦qr⟧</button>`))}<div class="card"><h2>إعداد التحدي</h2><p class="sub">ما لقينا لعبة شغالة بالرمز <b dir="ltr">${room}</b>، جهّز لعبة جديدة</p>${gridForm(prefs("grid"), true)}</div>${ui.link ? linkModal() : ""}</div>`;
@@ -1212,6 +1221,11 @@ document.addEventListener("click", (e) => {
     case "grounds": G.rounds(S, +d.t, +d.d); commit(); return;
     case "setCell": G.setCell(S, +d.i, +d.o); ui.menu = null; commit(); return;
     case "newGame": if (confirm("تبي تبدأ لعبة جديدة بإعدادات جديدة؟")) { S = null; ls.del(HKEY); pub("s", { reset: 1 }, true); render(); } return;
+    case "toRemote": { // اللعبة اللي على هذا الجهاز تصير لعبة بباركود: هذا الجهاز مدير، وتطلع باركودات الشاشة والأجراس
+      if (!S || S.mode !== "grid") return;
+      const c = newCode(); ls.set(`abjad:host:${c}`, { ...S, host: me, rev: (S.rev || 0) + 1 });
+      go(link.host(c, "grid") + "#link"); return;
+    }
     case "becomeTV": go(link.tv(room, S?.mode || urlMode)); return;
     // الجرس: نرسل وقت الضغطة بساعة جهاز المدير عشان يعرف مين الأسبق فعلًا
     case "ring": {

@@ -494,6 +494,35 @@ button,a{touch-action:manipulation}
   .split .side{position:static;max-height:none}
   .split .frame svg{width:min(92vw,calc(46dvh*var(--ar)))}
 }
+.qrbtn{margin:6px auto 0;display:inline-flex;gap:8px;border-color:var(--blue);color:var(--blue);font-weight:800}
+.split .qrbtn{margin:8px auto 0}
+/* ── جرسين صغار تحت السؤال ── */
+.bells2{display:grid;gap:6px;justify-items:center;margin:2px auto}
+.bells2 .pairb{display:flex;gap:clamp(18px,4vw,46px);justify-content:center}
+.bellx{display:grid;justify-items:center;gap:3px;background:none;border:0;padding:0;font:inherit;color:var(--muted);min-width:86px}
+button.bellx{cursor:pointer;touch-action:manipulation}
+.bellx .disc{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#f1f3f9;color:#b9c0d4;border:2px solid #e1e5f0;transition:transform .15s,background .2s,box-shadow .2s}
+.bellx .disc svg{width:46%;height:46%}
+.bellx b{font-size:15px;font-weight:800;color:var(--muted)}
+.bellx small{font-size:12px;font-weight:700;color:var(--muted)}
+button.bellx:active .disc{transform:scale(.92)}
+.bellx.t1.open .disc{border-color:var(--c1);color:var(--c1);background:white}
+.bellx.t2.open .disc{border-color:var(--c2);color:var(--k2);background:white}
+.bellx.lit .disc{color:white;animation:ringpop .45s ease both}
+.bellx.lit .disc svg{animation:wiggle .5s ease 2}
+.bellx.t1.lit .disc{background:var(--c1);color:var(--t1);border-color:var(--c1);box-shadow:0 0 0 4px #fff,0 0 0 6px var(--c1),0 0 26px var(--c1)}
+.bellx.t2.lit .disc{background:var(--c2);color:var(--t2);border-color:var(--c2);box-shadow:0 0 0 4px #fff,0 0 0 6px var(--c2),0 0 26px var(--c2)}
+.bellx.t1.lit b{color:var(--k1)}.bellx.t2.lit b{color:var(--k2)}
+.bellx.out{opacity:.45}.bellx.out .disc{background:#eceef4}
+.bells2.has .bellx:not(.lit){opacity:.55}
+.bmsg{margin:0;font-weight:700;color:var(--muted);font-size:15px;display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+.bmsg b{font-weight:900}.bmsg .time{font-size:18px}
+.bells2.big .bellx .disc{width:min(11vh,104px);height:min(11vh,104px)}
+.bells2.big .bellx b{font-size:clamp(16px,1.5vw,26px)}
+.bells2.big .bmsg{font-size:clamp(15px,1.4vw,24px)}.bells2.big .bmsg .time{font-size:clamp(18px,1.8vw,30px)}
+/* السؤال داخل مربع واضح في وسط المستطيل */
+.qbox .qtext{background:#f5f7ff;border:1.5px solid #e3e8f8;border-radius:16px;padding:clamp(12px,1.6vw,26px) clamp(14px,2vw,30px)}
+.qbox .qtext.muted{background:#fafbff}
 @keyframes rise{0%{opacity:0;transform:translateY(15px)}}
 @keyframes fade{0%{opacity:0}}
 @keyframes pulse{to{transform:scale(.92)}}
@@ -524,3 +553,18 @@ button,a{touch-action:manipulation}
   .tvg .qrs{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ── شاشة العرض على جوال أو آيباد بالطول: الفرق فوق، اللوحة بالنص، الباركودات تحت بصف واحد ── */
+@media (max-width:950px){
+  .tvgame{overflow-x:hidden}
+  .tvg,.tvg.noqr{display:grid;grid-template-columns:minmax(0,1fr);width:96%;gap:12px;margin:10px auto;justify-content:stretch}
+  .tvg>*{min-width:0}
+  .tvg .teams{grid-row:1;grid-column:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:auto}
+  .tvg .teams .team{width:auto;padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 12px;border-top-width:5px}
+  .tvg .teams .team b{font-size:28px;line-height:1.1;order:-1}.tvg .teams .team strong{font-size:18px}.tvg .teams .team span,.tvg .teams .team .mini{font-size:11px}
+  .tvg .mid{grid-row:2;grid-column:1;gap:8px}
+  .tvg .mid h2{font-size:22px;width:100%}.tvg .mid small{font-size:13px;display:block;width:100%}
+  .tvg .frame svg,.tvg.noqr .frame svg{width:min(94vw,calc((100dvh - 330px)*var(--ar)))}
+  .tvg .qrs{grid-row:3;grid-column:1;width:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .tvg .qrcard b{font-size:12px;padding:6px 4px}.tvg .qrcard small{display:none}
+  .tvg .qrcard a.qr{width:100%;display:block;padding:0 6px}.tvg .qrcard a.qr svg{width:100%;height:auto;display:block}.tvg .qrcard b svg.ic{width:14px;height:14px}
+}
